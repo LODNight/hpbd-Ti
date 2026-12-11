@@ -13,6 +13,8 @@ export const STAGE_BACKDROP_URLS = [
   '/backgrounds/stage-5-night.jpg',
 ] as const;
 
+export const GRASS_TEXTURE_URL = '/backgrounds/grass-meadow-texture.jpg';
+
 export function computeParallaxX(
   progress: number,
   depthFactor: number,
@@ -201,6 +203,64 @@ function Hut({ position }: { position: [number, number, number] }) {
   );
 }
 
+function MeadowGrassPatch({ offsetX, spanX = 48 }: { offsetX: number; spanX?: number }) {
+  const tuftCount = 150;
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tufts = useMemo(() => {
+    const palette = ['#6f9c64', '#85b272', '#9ac47f', '#5d8a58', '#b5d18c'];
+    return Array.from({ length: tuftCount }, (_, i) => {
+      const seed = Math.sin(i * 19.317) * 43758.5453;
+      const frac = seed - Math.floor(seed);
+      const x = offsetX + (i / tuftCount) * spanX;
+      const y = -0.92 + frac * 0.42;
+      const z = 0.22 + (i % 4) * 0.12;
+      const h = 0.22 + (i % 5) * 0.055;
+      const w = 0.09 + (i % 3) * 0.025;
+      return {
+        x,
+        y,
+        z,
+        h,
+        w,
+        color: new THREE.Color(palette[i % palette.length]),
+        phase: i * 0.63,
+      };
+    });
+  }, [offsetX, spanX]);
+
+  useEffect(() => {
+    if (!meshRef.current) return;
+    for (let i = 0; i < tuftCount; i++) {
+      meshRef.current.setColorAt(i, tufts[i].color);
+    }
+    if (meshRef.current.instanceColor) {
+      meshRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [tufts]);
+
+  useFrame((state) => {
+    if (!meshRef.current) return;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < tuftCount; i++) {
+      const g = tufts[i];
+      dummy.position.set(g.x, g.y, g.z);
+      dummy.rotation.set(0, 0, Math.sin(t * 1.65 + g.phase) * 0.16);
+      dummy.scale.set(g.w, g.h, 1);
+      dummy.updateMatrix();
+      meshRef.current.setMatrixAt(i, dummy.matrix);
+    }
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} args={[undefined, undefined, tuftCount]}>
+      <coneGeometry args={[1, 2.2, 3]} />
+      <meshStandardMaterial roughness={0.85} />
+    </instancedMesh>
+  );
+}
+
 function FlowerMeadowPatch({ offsetX, spanX = 32 }: { offsetX: number; spanX?: number }) {
   const flowerCount = 130;
   const meshRef = useRef<THREE.InstancedMesh>(null);
@@ -362,9 +422,36 @@ export function DioramaWorld() {
   const trackTiesRef = useRef<THREE.InstancedMesh>(null);
   const tunnelOverlayMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const groundMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tempGroundTint = useMemo(() => new THREE.Color('#dbe8d2'), []);
   const TIE_COUNT = 56;
+
+  // Painterly Nano Banana tileable grass textures (one for scrolling foreground ground, one for rolling hills)
+  const { groundGrassTex, hillGrassTex } = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    const gTex = loader.load(GRASS_TEXTURE_URL);
+    gTex.colorSpace = THREE.SRGBColorSpace;
+    gTex.wrapS = THREE.RepeatWrapping;
+    gTex.wrapT = THREE.RepeatWrapping;
+    gTex.repeat.set(14, 1.2);
+
+    const hTex = loader.load(GRASS_TEXTURE_URL);
+    hTex.colorSpace = THREE.SRGBColorSpace;
+    hTex.wrapS = THREE.RepeatWrapping;
+    hTex.wrapT = THREE.RepeatWrapping;
+    hTex.repeat.set(0.2, 0.25);
+
+    return { groundGrassTex: gTex, hillGrassTex: hTex };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      groundGrassTex.dispose();
+      hillGrassTex.dispose();
+    };
+  }, [groundGrassTex, hillGrassTex]);
 
   // Midground pop-up hills scaled cleanly for WORLD_SPAN = 220 (depthFactor = 0.64 => 140.8 units total)
   const meadowHillGeo = useMemo(() => {
@@ -429,6 +516,21 @@ export function DioramaWorld() {
       tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
     }
 
+    // Scroll painterly foreground grass texture smoothly at railway speed & adapt tint to atmosphere
+    groundGrassTex.offset.x = (p * WORLD_SPAN) * 0.35;
+    if (groundMatRef.current) {
+      if (atmo.nightFactor > 0.2) {
+        tempGroundTint.set('#6d7d94');
+      } else if (atmo.rainFactor > 0.2) {
+        tempGroundTint.set('#8ea1a8');
+      } else if (atmo.rockfallFactor > 0.2) {
+        tempGroundTint.set('#adb8ad');
+      } else {
+        tempGroundTint.set('#f4f9ee');
+      }
+      groundMatRef.current.color.lerp(tempGroundTint, 0.08);
+    }
+
     // Repeating wooden railway sleepers scrolling at full foreground speed
     if (trackTiesRef.current) {
       const scroll = (p * WORLD_SPAN) % 0.6;
@@ -450,10 +552,11 @@ export function DioramaWorld() {
 
       {/* === MIDGROUND POP-UP LAYER (z = -5.5): Translucent depth accents layered over painted backdrops === */}
       <group ref={midLayerRef} position={[0, -0.65, -5.5]}>
-        {/* Stage 1: Low rolling foreground meadow & cozy wooden huts */}
+        {/* Stage 1: Lush painted rolling meadow, swaying grass tufts & cozy wooden huts */}
         <mesh geometry={meadowHillGeo} position={[0, 0, 0]}>
-          <meshStandardMaterial color="#87aa7e" roughness={0.92} transparent opacity={0.92} />
+          <meshStandardMaterial map={hillGrassTex} color="#edf5e6" roughness={0.9} />
         </mesh>
+        <MeadowGrassPatch offsetX={-10} spanX={52} />
         <Hut position={[11, -0.65, 0.6]} />
         <Hut position={[23, -0.45, 0.5]} />
         <Hut position={[34, -0.62, 0.7]} />
@@ -465,15 +568,16 @@ export function DioramaWorld() {
 
         {/* Stage 4b: Lush Pastel Flower Meadow (progress 0.73 - 0.87 => x ~ 102..136) */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
-          <meshStandardMaterial color="#96ba84" roughness={0.88} transparent opacity={0.92} />
+          <meshStandardMaterial map={hillGrassTex} color="#f5fae9" roughness={0.86} />
         </mesh>
+        <MeadowGrassPatch offsetX={98} spanX={38} />
         <FlowerMeadowPatch offsetX={102} spanX={34} />
       </group>
 
-      {/* === FOREGROUND GROUND & RAILWAY TRACK === */}
+      {/* === FOREGROUND PAINTED MEADOW GROUND & RAILWAY TRACK === */}
       <mesh position={[0, -2.05, 0.1]}>
-        <planeGeometry args={[40, 1.85]} />
-        <meshStandardMaterial color="#687862" roughness={0.95} />
+        <planeGeometry args={[40, 2.05]} />
+        <meshStandardMaterial ref={groundMatRef} map={groundGrassTex} color="#f4f9ee" roughness={0.94} />
       </mesh>
       {/* Steel Rails */}
       <mesh position={[0, -1.11, 0.68]}>
