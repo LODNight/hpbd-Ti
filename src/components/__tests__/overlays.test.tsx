@@ -39,18 +39,38 @@ describe('overlay components', () => {
     expect(journeyStore.progress).toBeCloseTo(0.42, 5);
   });
 
-  it('OpeningHint renders opening greeting and drag hint before start and hides once started', async () => {
-    const { getByText, queryByText } = render(<OpeningHint />);
+  it('OpeningHint follows 3-stage intro (waiting -> drag-safe train tap -> ticket reveal -> departure)', async () => {
+    const onInteract = vi.fn();
+    const { getByText, getByTestId, queryByText, queryByTestId } = render(
+      <OpeningHint onInteract={onInteract} />
+    );
+
+    // State 1: Waiting Station — shows tap prompt, hides full greeting card
+    expect(getByText(/Chạm vào đoàn tàu để nhận vé nhé/i)).toBeInTheDocument();
+    expect(queryByText(/Chào em, Ti!/i)).not.toBeInTheDocument();
+
+    // Horizontal swipe on train hitbox must NOT accidentally reveal the ticket
+    const hitbox = getByTestId('train-ticket-hitbox');
+    fireEvent.pointerDown(hitbox, { clientX: 600, clientY: 320 });
+    fireEvent.pointerUp(hitbox, { clientX: 430, clientY: 320 });
+    expect(queryByTestId('intro-ticket-card')).not.toBeInTheDocument();
+
+    // Clean tap on train reveals ticket while keeping train stationary
+    fireEvent.pointerDown(hitbox, { clientX: 500, clientY: 320 });
+    fireEvent.pointerUp(hitbox, { clientX: 502, clientY: 321 });
+    expect(onInteract).toHaveBeenCalled();
+    expect(getByTestId('intro-ticket-card')).toBeInTheDocument();
     expect(getByText(/Chào em, Ti!/i)).toBeInTheDocument();
     expect(getByText(/Kéo sang trái để bắt đầu/i)).toBeInTheDocument();
+    expect(journeyStore.progress).toBe(0);
 
+    // State 3: Departure dismisses the ticket cleanly
     act(() => {
-      journeyStore.hasStarted = true;
-      journeyStore.notify();
+      journeyStore.markJourneyDeparted();
     });
 
     await waitFor(() => {
-      expect(queryByText(/Kéo sang trái để bắt đầu/i)).not.toBeInTheDocument();
+      expect(queryByTestId('intro-ticket-card')).not.toBeInTheDocument();
     });
   });
 

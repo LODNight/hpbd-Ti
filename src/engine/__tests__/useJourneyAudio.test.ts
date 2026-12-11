@@ -3,7 +3,14 @@ import { renderHook, act } from '@testing-library/react';
 import { computeAudioMix, computeChugRhythm, useJourneyAudio } from '../useJourneyAudio';
 
 describe('useJourneyAudio and multi-layer adaptive mix', () => {
-  it('computes distinct smooth soundscapes across meadow, canyon, calm-to-storm sea, tunnel, flower meadow, birthday night, and quiet end', () => {
+  it('computes calm intro mix before departure and distinct soundscapes across all 6 chapters', () => {
+    const ticketIntro = computeAudioMix(0, 'traveling', null, false, 'ticket');
+    expect(ticketIntro.musicGain).toBeGreaterThan(0.25);
+    expect(ticketIntro.musicGain).toBeLessThan(0.45);
+    expect(ticketIntro.isStationIdle).toBe(true);
+    expect(ticketIntro.stationAmbienceGain).toBeGreaterThan(0.1);
+    expect(ticketIntro.birdGain).toBeGreaterThan(0.2);
+
     const meadow = computeAudioMix(0.08);
     expect(meadow.birdGain).toBeGreaterThan(0.4);
     expect(meadow.rainGain).toBe(0);

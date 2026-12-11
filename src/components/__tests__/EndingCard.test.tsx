@@ -10,7 +10,7 @@ describe('AudioToggle, volume control, and Final Handwritten Letter', () => {
     journeyStore.reset();
   });
 
-  it('keeps AudioToggle hidden at opening screen and supports mute + volume slider once started', () => {
+  it('keeps AudioToggle hidden in waiting state and reveals mute + volume controls once ticket is opened', () => {
     const onToggle = vi.fn();
     const onVolumeChange = vi.fn();
     const { queryByRole, getByLabelText } = render(
@@ -24,8 +24,7 @@ describe('AudioToggle, volume control, and Final Handwritten Letter', () => {
     expect(queryByRole('button')).not.toBeInTheDocument();
 
     act(() => {
-      journeyStore.hasStarted = true;
-      journeyStore.notify();
+      journeyStore.openIntroTicket();
     });
 
     fireEvent.click(getByLabelText('Tắt âm thanh'));

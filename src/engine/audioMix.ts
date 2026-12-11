@@ -3,7 +3,7 @@ import {
   type ChapterMusicProfile,
   type ChapterStationId,
 } from '../data/journey';
-import { computeAtmospherePalette, type StationTravelPhase } from './journeyStore';
+import { computeAtmospherePalette, type IntroStage, type StationTravelPhase } from './journeyStore';
 
 /**
  * Hỗn hợp âm thanh theo tiến độ hành trình và trạng thái bến ga.
@@ -75,9 +75,29 @@ export function computeAudioMix(
   progress: number,
   stationPhase: StationTravelPhase = 'traveling',
   activeStationId: ChapterStationId | null = null,
-  isFinalLetterOpen = false
+  isFinalLetterOpen = false,
+  introStage: IntroStage = 'departed'
 ): AudioMix {
   const p = clamp01(Number.isFinite(progress) ? progress : 0);
+  if (introStage !== 'departed' && p < 0.02) {
+    return {
+      musicGain: 0.34,
+      lowPassHz: 6800,
+      rainGain: 0,
+      windGain: 0.05,
+      windToneHz: 260,
+      birdGain: 0.28,
+      oceanGain: 0,
+      oceanSwellHz: 0.09,
+      tunnelGain: 0,
+      cricketGain: 0,
+      stationAmbienceGain: 0.14,
+      melodyDensity: 0.52,
+      thunderEnabled: false,
+      chapterMusicProfile: 'meadow',
+      isStationIdle: true,
+    };
+  }
   const atmo = computeAtmospherePalette(p);
 
   const meadow = smoothstep(0.0, 0.025, p) * (1 - smoothstep(0.115, 0.16, p));

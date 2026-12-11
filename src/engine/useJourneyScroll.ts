@@ -26,9 +26,7 @@ export function useJourneyScroll(
   const stepJourney = useCallback((dir: -1 | 1) => {
     if (journeyStore.isLocked) return;
     onFirstDragRef.current?.();
-    if (!journeyStore.hasStarted) {
-      journeyStore.hasStarted = true;
-    }
+    journeyStore.markJourneyDeparted();
     if (journeyStore.activeStationId && journeyStore.stationPhase === 'idle' && dir === 1) {
       journeyStore.departActiveStation();
       return;
@@ -56,9 +54,8 @@ export function useJourneyScroll(
     let lastTime = performance.now();
 
     const markStarted = () => {
-      if (!journeyStore.hasStarted) {
-        journeyStore.hasStarted = true;
-        journeyStore.notify();
+      if (journeyStore.introStage !== 'departed' || !journeyStore.hasStarted) {
+        journeyStore.markJourneyDeparted();
         onFirstDragRef.current?.();
       }
     };
@@ -77,11 +74,6 @@ export function useJourneyScroll(
       startX = e.clientX;
       startY = e.clientY;
       lastX = e.clientX;
-      try {
-        el.setPointerCapture(e.pointerId);
-      } catch {
-        // jsdom or unsupported pointer capture
-      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -100,6 +92,11 @@ export function useJourneyScroll(
         }
         dragEngaged = true;
         journeyStore.isDragging = true;
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // jsdom or unsupported pointer capture
+        }
       }
 
       const dx = lastX - e.clientX; // dragging left (finger moves right->left) advances journey

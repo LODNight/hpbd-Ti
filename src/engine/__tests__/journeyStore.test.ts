@@ -230,5 +230,22 @@ describe('journeyStore state & physics', () => {
     expect(journeyStore.masterVolume).toBe(1);
     journeyStore.setMasterVolume(-0.2);
     expect(journeyStore.masterVolume).toBe(0);
+
+    // 3-state intro transitions emit ticket and departure cue sequences strictly once
+    expect(journeyStore.introStage).toBe('waiting');
+    journeyStore.openIntroTicket();
+    journeyStore.openIntroTicket();
+    expect(journeyStore.introStage).toBe('ticket');
+    expect(journeyStore.introTicketSeq).toBe(1);
+
+    journeyStore.markJourneyDeparted();
+    journeyStore.markJourneyDeparted();
+    expect(journeyStore.introStage).toBe('departed');
+    expect(journeyStore.introDepartSeq).toBe(1);
+
+    journeyStore.reset();
+    expect(journeyStore.introStage).toBe('waiting');
+    expect(journeyStore.introTicketSeq).toBe(0);
+    expect(journeyStore.introDepartSeq).toBe(0);
   });
 });

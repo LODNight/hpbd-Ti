@@ -13,17 +13,21 @@ export function AudioToggle({
   onToggle: () => void;
   onVolumeChange?: (volume: number) => void;
 }) {
-  const [hasStarted, setHasStarted] = useState(journeyStore.hasStarted);
+  const [visible, setVisible] = useState(
+    () => journeyStore.hasStarted || journeyStore.introStage !== 'waiting'
+  );
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
-    return journeyStore.subscribe(() => {
-      setHasStarted(journeyStore.hasStarted);
-    });
+    const sync = () => {
+      setVisible(journeyStore.hasStarted || journeyStore.introStage !== 'waiting');
+    };
+    sync();
+    return journeyStore.subscribe(sync);
   }, []);
 
-  // Keep opening screen strictly minimal: hide audio control until first drag
-  if (!hasStarted) return null;
+  // Keep initial waiting station strictly minimal until Ti interacts with the train or drags
+  if (!visible) return null;
 
   return (
     <div

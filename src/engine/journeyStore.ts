@@ -11,6 +11,8 @@ import {
 
 export type StationTravelPhase = 'traveling' | 'arriving' | 'idle' | 'departing';
 
+export type IntroStage = 'waiting' | 'ticket' | 'departed';
+
 export interface StationCueEvent {
   seq: number;
   stationId: ChapterStationId;
@@ -685,6 +687,9 @@ type Listener = () => void;
 
 class JourneyStore {
   // === Journey State ===
+  introStage: IntroStage = 'waiting';
+  introTicketSeq = 0;
+  introDepartSeq = 0;
   progress = 0;
   targetProgress = 0;
   velocity = 0;
@@ -727,6 +732,24 @@ class JourneyStore {
   refreshAtmosphere(): AtmospherePalette {
     this.atmosphere = computeAtmospherePalette(this.progress);
     return this.atmosphere;
+  }
+
+  openIntroTicket(): void {
+    if (this.introStage !== 'waiting' || this.hasStarted) return;
+    this.introStage = 'ticket';
+    this.introTicketSeq += 1;
+    this.notify();
+  }
+
+  markJourneyDeparted(): void {
+    if (this.introStage === 'departed' && this.hasStarted) return;
+    const shouldEmitDepart = this.introStage !== 'departed';
+    this.introStage = 'departed';
+    this.hasStarted = true;
+    if (shouldEmitDepart) {
+      this.introDepartSeq += 1;
+    }
+    this.notify();
   }
 
   departActiveStation(): void {
@@ -792,6 +815,9 @@ class JourneyStore {
   }
 
   reset(): void {
+    this.introStage = 'waiting';
+    this.introTicketSeq = 0;
+    this.introDepartSeq = 0;
     this.progress = 0;
     this.targetProgress = 0;
     this.velocity = 0;

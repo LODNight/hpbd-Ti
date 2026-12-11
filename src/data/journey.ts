@@ -87,6 +87,8 @@ export interface MemoryPhoto {
 }
 
 export interface OpeningGreetingConfig {
+  tapHint: string;
+  ticketEyebrow: string;
   lines: string[];
   hint: string;
 }
@@ -119,12 +121,14 @@ export const AUDIO_CONFIG = {
 };
 
 export const OPENING_GREETING: OpeningGreetingConfig = {
+  tapHint: 'Chạm vào đoàn tàu để nhận vé nhé',
+  ticketEyebrow: 'Vé lên tàu · Ga Khởi Hành',
   lines: [
     'Chào em, Ti!',
-    'Trang web này là toàn bộ tấm lòng, cũng như tình cảm mà anh dành cho em nè.',
-    'Anh hong biết là nên bắt đầu từ đâu cả hehee, nên anh đi từ đầu luôn nhé.',
-    'Nó có hơi dài é, mong là em sẽ dõi theo tới điểm cuối cùng của hành trình này nhen.',
-    'H thì mình cùng lên tàu thuii!',
+    'Anh có chuẩn bị một chuyến đi nho nhỏ dành riêng cho em nè.',
+    'Trên chuyến tàu này, anh muốn cùng em ghé qua một vài miền ký ức, nhìn lại những khoảnh khắc đáng nhớ và kể em nghe một vài điều nữa.',
+    'Có thể hành trình sẽ hơi dài một chút hehee, nhưng anh hy vọng em sẽ thích những điều đang chờ mình ở phía trước.',
+    'Mình lên tàu nhé?',
   ],
   hint: 'Kéo sang trái để bắt đầu chuyến đi',
 };

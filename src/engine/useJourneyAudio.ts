@@ -115,6 +115,8 @@ export function useJourneyAudio(): {
   const unmountedRef = useRef(false);
   const cardChimePlayedRef = useRef(false);
   const lastPlayedCueSeqRef = useRef(0);
+  const lastPlayedIntroTicketSeqRef = useRef(0);
+  const lastPlayedIntroDepartSeqRef = useRef(0);
   const chugAccumulatorRef = useRef(0);
 
   /**
@@ -302,6 +304,28 @@ export function useJourneyAudio(): {
   );
 
   /**
+   * Tiếng lấp lánh nhẹ như chiếc vé vừa hiện ra khi Ti chạm vào đoàn tàu.
+   */
+  const playTicketRevealNote = useCallback((ctx: AudioContext, dest: AudioNode) => {
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25];
+    notes.forEach((freq, i) => {
+      const t0 = now + i * 0.12;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.036, t0 + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 1.4);
+    });
+  }, []);
+
+  /**
    * Hợp âm pha lê rất nhỏ khi mở lá thư cuối cùng.
    */
   const playCardRevealChime = useCallback((ctx: AudioContext, dest: AudioNode) => {
@@ -337,7 +361,8 @@ export function useJourneyAudio(): {
         journeyStore.progress,
         journeyStore.stationPhase,
         journeyStore.activeStationId,
-        journeyStore.endingTriggered
+        journeyStore.endingTriggered,
+        journeyStore.introStage
       );
       const profile = mix.chapterMusicProfile;
       const chords = PROFILE_CHORDS[profile];
@@ -585,7 +610,8 @@ export function useJourneyAudio(): {
           journeyStore.progress,
           journeyStore.stationPhase,
           journeyStore.activeStationId,
-          journeyStore.endingTriggered
+          journeyStore.endingTriggered,
+          journeyStore.introStage
         );
         if (mix.birdGain > 0.08 && Math.random() < 0.65) {
           playSoftBirdChirp(ctx, ambientBus, mix.birdGain);
@@ -599,7 +625,8 @@ export function useJourneyAudio(): {
           journeyStore.progress,
           journeyStore.stationPhase,
           journeyStore.activeStationId,
-          journeyStore.endingTriggered
+          journeyStore.endingTriggered,
+          journeyStore.introStage
         );
         if (mix.thunderEnabled && Math.random() < 0.55) {
           playDistantThunder(ctx, ambientBus, brownBuf);
@@ -684,6 +711,10 @@ export function useJourneyAudio(): {
       if (journeyStore.cueSeq === 0 && journeyStore.progress < 0.02) {
         lastPlayedCueSeqRef.current = 0;
       }
+      if (journeyStore.introStage === 'waiting') {
+        lastPlayedIntroTicketSeqRef.current = 0;
+        lastPlayedIntroDepartSeqRef.current = 0;
+      }
 
       const ctx = ctxRef.current;
       if (ctx && ctx.state === 'running') {
@@ -692,7 +723,8 @@ export function useJourneyAudio(): {
           p,
           journeyStore.stationPhase,
           journeyStore.activeStationId,
-          journeyStore.endingTriggered
+          journeyStore.endingTriggered,
+          journeyStore.introStage
         );
         const now = ctx.currentTime;
 
@@ -710,6 +742,25 @@ export function useJourneyAudio(): {
           now,
           0.25
         );
+
+        // One-shot intro cues (ticket reveal chime + first departure into Chặng 1)
+        if (
+          journeyStore.introTicketSeq > 0 &&
+          journeyStore.introTicketSeq !== lastPlayedIntroTicketSeqRef.current &&
+          musicBusRef.current
+        ) {
+          lastPlayedIntroTicketSeqRef.current = journeyStore.introTicketSeq;
+          playTicketRevealNote(ctx, musicBusRef.current);
+        }
+        if (
+          journeyStore.introDepartSeq > 0 &&
+          journeyStore.introDepartSeq !== lastPlayedIntroDepartSeqRef.current &&
+          ambientBusRef.current &&
+          musicBusRef.current
+        ) {
+          lastPlayedIntroDepartSeqRef.current = journeyStore.introDepartSeq;
+          playDepartureCue(ctx, ambientBusRef.current, musicBusRef.current, 'soft', false);
+        }
 
         // One-shot station arrival / departure sound cues (never replayed unless cueSeq advances)
         const cue = journeyStore.lastStationCue;
@@ -801,6 +852,7 @@ export function useJourneyAudio(): {
     playChugTick,
     playDepartureCue,
     playStationArrivalBell,
+    playTicketRevealNote,
     playTrainBrake,
   ]);
 

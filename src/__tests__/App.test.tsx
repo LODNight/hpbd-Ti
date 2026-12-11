@@ -19,11 +19,12 @@ describe('App integration', () => {
     journeyStore.reset();
   });
 
-  it('shows only minimal opening drag hint on landscape start (no audio toggle, no dialogue, no ending card)', () => {
+  it('shows only subtle waiting-station train tap hint on landscape start (no full greeting card, audio toggle, dialogue, or ending card)', () => {
     setViewport(844, 390);
     const { getByText, queryByTestId, queryByLabelText } = render(<App />);
 
-    expect(getByText(/Kéo sang trái để bắt đầu/i)).toBeInTheDocument();
+    expect(getByText(/Chạm vào đoàn tàu để nhận vé nhé/i)).toBeInTheDocument();
+    expect(queryByTestId('intro-ticket-card')).not.toBeInTheDocument();
     expect(queryByLabelText(/Tắt âm thanh|Bật âm thanh/i)).not.toBeInTheDocument();
     expect(queryByTestId('dialogue-bar')).not.toBeInTheDocument();
     expect(queryByTestId('ending-card')).not.toBeInTheDocument();

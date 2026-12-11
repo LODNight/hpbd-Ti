@@ -60,7 +60,7 @@ export default function App() {
         className="relative h-[100dvh] w-full touch-none overflow-hidden select-none cursor-grab active:cursor-grabbing"
       >
         <StageScene />
-        <OpeningHint />
+        <OpeningHint onInteract={unlockAudio} />
         <FloatingMemories onSelectPhoto={setSelectedPhoto} />
         <DialogueBar />
         <AudioToggle
