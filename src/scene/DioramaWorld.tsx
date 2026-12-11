@@ -35,8 +35,9 @@ export function computeBackdropWeights(progress: number): [number, number, numbe
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
   const t12 = smoothstep(0.11, 0.145, p); // Chặng 1 meadow -> Chặng 2A grand canyon
   const t23 = smoothstep(0.225, 0.265, p); // Chặng 2A grand canyon -> Chặng 2B calm sea & storm
-  // Swap ocean storm -> flower meadow completely inside Part 2 tunnel (0.388 - 0.415); masked during Crystal Cave
-  const t34 = smoothstep(0.388, 0.415, p);
+  // Swap overcast storm sky -> pastel flower meadow completely inside the Luminous Crystal Cave (0.49 - 0.53)
+  // so GA NHỮNG VẤT VẢ (0.441) stays on its misty rocky mountain backdrop without premature flowers.
+  const t34 = smoothstep(0.49, 0.53, p);
   const t45 = smoothstep(0.665, 0.705, p); // Chặng 3 outdoor flower meadow -> Chặng 4 birthday & Chặng 5 night
 
   const w1 = 1 - t12;
@@ -468,59 +469,59 @@ function OceanWaves() {
   );
 }
 
-function createCliffOverhangShape(isExit: boolean): THREE.Shape {
+function createCaveButtressShape(isExit: boolean): THREE.Shape {
   const dir = isExit ? -1 : 1;
   const s = new THREE.Shape();
-  // Rocky cliff rising steeply on the cave side and extending wide across the mountainside
-  s.moveTo(-2.2 * dir, 1.55);
-  s.lineTo(-1.55 * dir, 1.9);
-  s.lineTo(-0.85 * dir, 2.75);
-  s.lineTo(0.15 * dir, 4.1);
-  s.lineTo(1.8 * dir, 5.8);
-  s.lineTo(4.2 * dir, 7.2);
-  s.lineTo(18.0 * dir, 7.2);
-  s.lineTo(18.0 * dir, -3.2);
-  s.lineTo(1.15 * dir, -3.2);
-  s.quadraticCurveTo(1.25 * dir, 1.35, -0.35 * dir, 1.48);
-  s.quadraticCurveTo(-1.35 * dir, 1.52, -2.2 * dir, 1.55);
+  // Organic rocky cliff buttress curving seamlessly from ground level into the overhead arch
+  s.moveTo(-2.3 * dir, -1.6);
+  s.lineTo(-1.85 * dir, 0.55);
+  s.lineTo(-1.35 * dir, 2.05);
+  s.lineTo(-0.45 * dir, 3.3);
+  s.lineTo(1.25 * dir, 4.55);
+  s.lineTo(1.25 * dir, 2.25);
+  s.quadraticCurveTo(-0.35 * dir, 2.05, -0.85 * dir, 0.85);
+  s.lineTo(-0.95 * dir, -1.6);
   s.closePath();
   return s;
 }
 
-function createCliffBackWallShape(isExit: boolean): THREE.Shape {
+function createTunnelRoofArchShape(isExit: boolean, span = 5.6): THREE.Shape {
   const dir = isExit ? -1 : 1;
   const s = new THREE.Shape();
-  s.moveTo(-2.6 * dir, -3.2);
-  s.lineTo(-1.8 * dir, 0.9);
-  s.lineTo(-0.9 * dir, 2.55);
-  s.lineTo(0.35 * dir, 4.2);
-  s.lineTo(1.9 * dir, 5.8);
-  s.lineTo(4.4 * dir, 7.2);
-  s.lineTo(18.0 * dir, 7.2);
-  s.lineTo(18.0 * dir, -3.2);
+  // Cutaway overhead rocky roof arch (y >= 2.15) trimmed to meet cleanly at tunnel midpoint
+  s.moveTo(-2.0 * dir, 1.55);
+  s.lineTo(-1.3 * dir, 2.25);
+  s.lineTo(-0.35 * dir, 3.35);
+  s.lineTo(1.2 * dir, 4.7);
+  s.lineTo(Math.min(3.2, span * 0.55) * dir, 5.85);
+  s.lineTo(span * dir, 6.15);
+  s.lineTo(span * dir, 2.42);
+  s.lineTo(1.35 * dir, 2.3);
+  s.quadraticCurveTo(0.05 * dir, 2.02, -1.1 * dir, 1.65);
   s.closePath();
   return s;
 }
 
-function createCrystalRoofArchShape(isExit: boolean): THREE.Shape {
+function createCrystalRoofArchShape(isExit: boolean, span = 9.3): THREE.Shape {
   const dir = isExit ? -1 : 1;
   const s = new THREE.Shape();
-  // Overhead rocky cave arch only (y >= 2.25) so train, tracks, & glowing crystals stay 100% open & visible
-  s.moveTo(-2.1 * dir, 1.55);
-  s.lineTo(-1.4 * dir, 2.2);
-  s.lineTo(-0.5 * dir, 3.25);
+  // Overhead rocky cave arch only (y >= 2.25) trimmed cleanly to meet at midpoint 0.517
+  s.moveTo(-2.0 * dir, 1.58);
+  s.lineTo(-1.35 * dir, 2.22);
+  s.lineTo(-0.45 * dir, 3.25);
   s.lineTo(1.2 * dir, 4.4);
-  s.lineTo(3.5 * dir, 5.8);
-  s.lineTo(14.0 * dir, 6.2);
-  s.lineTo(14.0 * dir, 2.45);
-  s.lineTo(1.6 * dir, 2.35);
-  s.quadraticCurveTo(0.2 * dir, 2.0, -1.1 * dir, 1.65);
+  s.lineTo(3.4 * dir, 5.75);
+  s.lineTo(span * dir, 6.15);
+  s.lineTo(span * dir, 2.45);
+  s.lineTo(1.55 * dir, 2.35);
+  s.quadraticCurveTo(0.15 * dir, 2.0, -1.1 * dir, 1.68);
   s.closePath();
   return s;
 }
 
 /**
- * Vách núi đá tự nhiên cho hầm (hoặc vòm hang pha lê mở rộng khi tone = 'crystal').
+ * Vách núi đá tự nhiên cho cửa hầm Chặng 2 hoặc vòm Hang Pha Lê Chặng 3.
+ * Dùng trụ vách đá cong tự nhiên (không khối hộp thô) và vòm mái cắt lớp ở z = 0.98.
  */
 function MountainCavePortal({
   anchorProgress,
@@ -538,77 +539,50 @@ function MountainCavePortal({
   const overhangGeo = useMemo(
     () =>
       new THREE.ShapeGeometry(
-        isCrystal ? createCrystalRoofArchShape(isExit) : createCliffOverhangShape(isExit)
+        isCrystal ? createCrystalRoofArchShape(isExit, 9.3) : createTunnelRoofArchShape(isExit, 5.6)
       ),
     [isCrystal, isExit]
   );
-  const backWallGeo = useMemo(
-    () => new THREE.ShapeGeometry(createCliffBackWallShape(isExit)),
+  const buttressGeo = useMemo(
+    () => new THREE.ShapeGeometry(createCaveButtressShape(isExit)),
     [isExit]
   );
 
   useEffect(() => {
     return () => {
       overhangGeo.dispose();
-      backWallGeo.dispose();
+      buttressGeo.dispose();
     };
-  }, [overhangGeo, backWallGeo]);
+  }, [overhangGeo, buttressGeo]);
 
   useFrame(() => {
     if (!groupRef.current) return;
     const offsetX = (anchorProgress - journeyStore.progress) * WORLD_SPAN;
     groupRef.current.position.x = offsetX;
-    groupRef.current.visible = Math.abs(offsetX) < 36;
+    groupRef.current.visible = Math.abs(offsetX) < 34;
   });
 
-  const backColor = isCrystal ? '#515a7a' : isExit ? '#5d6b64' : '#4f5a63';
-  const frontColor = isCrystal ? '#646f94' : isExit ? '#6a7a6f' : '#58646e';
+  const backColor = isCrystal ? '#4d5678' : isExit ? '#566266' : '#4a545e';
+  const frontColor = isCrystal ? '#606b91' : isExit ? '#637073' : '#55616b';
 
   return (
     <group ref={groupRef} position={[0, -0.95, 0]}>
-      {!isCrystal && (
-        <>
-          <mesh geometry={backWallGeo} position={[0, 0, -0.28]}>
-            <meshStandardMaterial color={backColor} roughness={0.96} />
-          </mesh>
-          <mesh position={[0.15 * dir, 0.55, -0.22]}>
-            <circleGeometry args={[1.45, 18, 0, Math.PI]} />
-            <meshBasicMaterial color="#11151d" />
-          </mesh>
-          <mesh position={[0.15 * dir, -0.2, -0.22]}>
-            <planeGeometry args={[2.9, 1.55]} />
-            <meshBasicMaterial color="#11151d" />
-          </mesh>
-        </>
-      )}
+      {/* Seamless curved rocky cliff buttress behind the tracks (no gaps or boxy pillars) */}
+      <mesh geometry={buttressGeo} position={[0, 0, -0.65]}>
+        <meshStandardMaterial color={backColor} roughness={0.95} />
+      </mesh>
 
-      {isCrystal && (
-        <mesh position={[-1.55 * dir, 1.2, -0.6]}>
-          <boxGeometry args={[1.35, 3.8, 0.25]} />
-          <meshStandardMaterial color={backColor} roughness={0.94} />
-        </mesh>
-      )}
-
+      {/* Overhead cutaway rocky roof arch */}
       <mesh geometry={overhangGeo} position={[0, 0, 0.98]}>
         <meshStandardMaterial color={frontColor} roughness={0.94} />
       </mesh>
       <mesh position={[-0.95 * dir, 1.88, 1.06]} rotation={[0.2, 0.3, -0.25]}>
         <dodecahedronGeometry args={[0.45, 0]} />
-        <meshStandardMaterial color={isCrystal ? '#7e89b3' : isExit ? '#748276' : '#64707a'} roughness={0.92} />
+        <meshStandardMaterial color={isCrystal ? '#7e89b3' : isExit ? '#74827d' : '#64707a'} roughness={0.92} />
       </mesh>
       <mesh position={[0.55 * dir, 2.48, 1.08]} rotation={[0.1, -0.4, 0.2]}>
         <dodecahedronGeometry args={[0.62, 0]} />
-        <meshStandardMaterial color={isCrystal ? '#606b91' : isExit ? '#637369' : '#535f69'} roughness={0.95} />
-      </mesh>
-      {!isCrystal && (
-        <mesh position={[1.55 * dir, -0.05, 1.06]} rotation={[0.3, 0.2, 0.4]}>
-          <dodecahedronGeometry args={[0.62, 0]} />
-          <meshStandardMaterial color={isExit ? '#707d73' : '#5f6a73'} roughness={0.95} />
-        </mesh>
-      )}
-      <mesh position={[0.9 * dir, 3.0, 1.05]} rotation={[0, 0, isExit ? 0.35 : -0.35]}>
-        <boxGeometry args={[2.1, 0.22, 0.16]} />
-        <meshStandardMaterial color={isCrystal ? '#98b4d8' : isExit ? '#8bb07c' : '#687d6d'} roughness={0.9} />
+        <meshStandardMaterial color={isCrystal ? '#606b91' : isExit ? '#637170' : '#535f69'} roughness={0.95} />
       </mesh>
       {isCrystal && (
         <>
@@ -627,8 +601,90 @@ function MountainCavePortal({
 }
 
 /**
- * Hang Pha Lê Phát Sáng của Chặng 3 (0.454 -> 0.568):
- * Không gian màu nước pastel xanh lam / tím nhạt / hồng / vàng ấm với tinh thể pha lê & phản chiếu dịu trên đường ray.
+ * Không gian bên trong Đường Hầm Đá Chặng 2C (0.366 -> 0.414):
+ * Vòm đá cắt lớp hình núi thấp phía sau đường ray (không nhô góc vuông lên trời),
+ * kết hợp khung vòm gỗ và đèn tường vàng ấm để đoàn tàu luôn rõ ràng.
+ */
+function RockTunnelEnvironment() {
+  const groupRef = useRef<THREE.Group>(null);
+  const ribPositions = useMemo(() => [-3.2, -1.6, 0, 1.6, 3.2], []);
+  const sconcePositions = useMemo(() => [-2.8, -0.95, 0.95, 2.8], []);
+
+  const backVaultGeo = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-6.2, -1.5);
+    s.lineTo(-5.5, 1.65);
+    s.lineTo(-3.4, 2.85);
+    s.lineTo(0, 3.15);
+    s.lineTo(3.4, 2.85);
+    s.lineTo(5.5, 1.65);
+    s.lineTo(6.2, -1.5);
+    s.closePath();
+    return new THREE.ShapeGeometry(s);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      backVaultGeo.dispose();
+    };
+  }, [backVaultGeo]);
+
+  useFrame(() => {
+    if (!groupRef.current) return;
+    const offsetX = (0.39 - journeyStore.progress) * WORLD_SPAN;
+    groupRef.current.position.x = offsetX;
+    groupRef.current.visible = Math.abs(offsetX) < 28;
+  });
+
+  return (
+    <group ref={groupRef} visible={false}>
+      {/* Arched cutaway slate-stone back wall (stays neatly beneath rocky mountain silhouette) */}
+      <mesh geometry={backVaultGeo} position={[0, 0, -1.55]}>
+        <meshStandardMaterial color="#3c4757" emissive="#1d2430" emissiveIntensity={0.45} roughness={0.94} />
+      </mesh>
+      {/* Lower stone masonry dado along track level */}
+      <mesh position={[0, -0.78, -1.42]}>
+        <planeGeometry args={[11.6, 1.25]} />
+        <meshStandardMaterial color="#4a5668" emissive="#222a36" emissiveIntensity={0.35} roughness={0.93} />
+      </mesh>
+      {/* Timber & stone support arch ribs for 2.5D architectural parallax */}
+      {ribPositions.map((rx) => (
+        <group key={rx} position={[rx, 0, -1.18]}>
+          <mesh position={[0, 0.52, 0]}>
+            <boxGeometry args={[0.32, 3.4, 0.26]} />
+            <meshStandardMaterial color="#574d45" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 2.22, 0.14]}>
+            <boxGeometry args={[1.05, 0.28, 0.34]} />
+            <meshStandardMaterial color="#665b52" roughness={0.88} />
+          </mesh>
+        </group>
+      ))}
+      {/* Warm tunnel wall sconces softly illuminating the stone behind the train */}
+      {sconcePositions.map((sx) => (
+        <group key={sx} position={[sx, 1.08, -1.12]}>
+          <mesh>
+            <boxGeometry args={[0.14, 0.22, 0.12]} />
+            <meshStandardMaterial color="#6e5a47" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.04, 0.08]}>
+            <sphereGeometry args={[0.085, 8, 8]} />
+            <meshBasicMaterial color="#ffe2a8" />
+          </mesh>
+          <mesh position={[0, 0.04, 0.04]}>
+            <circleGeometry args={[0.72, 16]} />
+            <meshBasicMaterial color="#ffd48a" transparent opacity={0.28} depthWrite={false} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Hang Pha Lê Phát Sáng của Chặng 3 (0.470 -> 0.558):
+ * Không gian màu nước pastel xanh lam / tím nhạt / hồng / vàng ấm với vòm đá nhiều lớp,
+ * cụm tinh thể đa mũi bám vách đá & phản chiếu dịu trên đường ray, mở ra nắng sớm thảo nguyên.
  */
 function CrystalCaveEnvironment() {
   const groupRef = useRef<THREE.Group>(null);
@@ -638,9 +694,12 @@ function CrystalCaveEnvironment() {
   const exitGlowMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
   const isPerfTier = journeyStore.qualityTier === 'performance';
-  const crystalCount = isPerfTier ? 28 : 48;
+  const clusterCount = isPerfTier ? 12 : 20;
+  const spiresPerCluster = 3;
+  const crystalCount = clusterCount * spiresPerCluster;
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tempColor = useMemo(() => new THREE.Color(), []);
+  const archPositions = useMemo(() => [-6.0, -3.6, -1.2, 1.2, 3.6, 6.0], []);
 
   const vaultUniforms = useMemo(
     () => ({
@@ -651,28 +710,46 @@ function CrystalCaveEnvironment() {
 
   const crystalSeeds = useMemo(() => {
     const palette = ['#8ecae6', '#cbb7ff', '#f4acb7', '#ffe3a3', '#a0e7e5'];
-    return Array.from({ length: crystalCount }, (_, i) => {
-      const seed = Math.sin(i * 17.431) * 43758.5453;
+    const list: {
+      x: number;
+      y: number;
+      z: number;
+      scaleW: number;
+      scaleH: number;
+      tilt: number;
+      phase: number;
+      color: string;
+    }[] = [];
+
+    for (let c = 0; c < clusterCount; c++) {
+      const seed = Math.sin(c * 17.431 + 1.3) * 43758.5453;
       const frac = seed - Math.floor(seed);
-      const isCeiling = i % 3 !== 0;
-      const x = -10.5 + (i / Math.max(crystalCount - 1, 1)) * 21.0;
-      const y = isCeiling ? 2.15 + frac * 1.4 : -0.75 + frac * 0.55;
-      const z = isCeiling ? -0.9 + (i % 4) * 0.45 : -1.15;
-      const scaleW = 0.18 + (i % 4) * 0.085;
-      const scaleH = 0.48 + (i % 5) * 0.18;
-      const tilt = (frac - 0.5) * 0.65 + (isCeiling ? Math.PI : 0);
-      return {
-        x,
-        y,
-        z,
-        scaleW,
-        scaleH,
-        tilt,
-        phase: i * 0.72,
-        color: palette[i % palette.length],
-      };
-    });
-  }, [crystalCount]);
+      const isCeiling = c % 3 !== 0;
+      const baseX = -8.6 + (c / Math.max(clusterCount - 1, 1)) * 17.2;
+      const baseY = isCeiling ? 2.22 + frac * 0.95 : -0.82 + frac * 0.32;
+      const baseZ = isCeiling ? -0.95 + (c % 3) * 0.35 : -1.18;
+      const baseColor = palette[c % palette.length];
+
+      for (let s = 0; s < spiresPerCluster; s++) {
+        const spread = s === 0 ? 0 : s === 1 ? -1 : 1;
+        const heightMult = s === 0 ? 1.0 : 0.66;
+        const scaleW = (0.14 + (c % 3) * 0.045) * (s === 0 ? 1 : 0.78);
+        const scaleH = (0.48 + (c % 4) * 0.14) * heightMult;
+        const tilt = spread * 0.38 + (frac - 0.5) * 0.2 + (isCeiling ? Math.PI : 0);
+        list.push({
+          x: baseX + spread * 0.18,
+          y: baseY + (isCeiling ? -0.05 : 0.05) * Math.abs(spread),
+          z: baseZ + s * 0.06,
+          scaleW,
+          scaleH,
+          tilt,
+          phase: c * 0.72 + s * 0.4,
+          color: s === 2 ? palette[(c + 1) % palette.length] : baseColor,
+        });
+      }
+    }
+    return list;
+  }, [clusterCount]);
 
   useEffect(() => {
     if (!crystalRef.current) return;
@@ -691,7 +768,7 @@ function CrystalCaveEnvironment() {
     const f = atmo.crystalCaveFactor;
 
     if (groupRef.current) {
-      groupRef.current.position.x = (0.508 - p) * WORLD_SPAN;
+      groupRef.current.position.x = (0.517 - p) * WORLD_SPAN;
       groupRef.current.visible = f > 0.005 || atmo.crystalExitLight > 0.005;
     }
     if (vaultMatRef.current) {
@@ -707,7 +784,7 @@ function CrystalCaveEnvironment() {
       const t = journeyStore.isPaused ? 0 : state.clock.elapsedTime;
       for (let i = 0; i < crystalCount; i++) {
         const c = crystalSeeds[i];
-        const pulse = 0.92 + Math.sin(t * 1.4 + c.phase) * 0.08;
+        const pulse = 0.93 + Math.sin(t * 1.4 + c.phase) * 0.07;
         dummy.position.set(c.x, c.y, c.z);
         dummy.rotation.set(0, c.phase * 0.4, c.tilt);
         dummy.scale.set(c.scaleW * f * pulse, c.scaleH * f * pulse, c.scaleW * f * pulse);
@@ -720,9 +797,9 @@ function CrystalCaveEnvironment() {
 
   return (
     <group ref={groupRef} visible={false}>
-      {/* Soft luminous watercolor cave vault — twilight indigo ceiling & warm violet-blue rock ledges */}
+      {/* Soft luminous watercolor cave vault trimmed to 0.470..0.558 */}
       <mesh position={[0, 1.85, -2.2]}>
-        <planeGeometry args={[28, 12]} />
+        <planeGeometry args={[21.5, 11.5]} />
         <shaderMaterial
           ref={vaultMatRef}
           uniforms={vaultUniforms}
@@ -752,7 +829,27 @@ function CrystalCaveEnvironment() {
         />
       </mesh>
 
-      {/* Faceted luminous crystals along ceiling & shelves (clearly visible behind/above train) */}
+      {/* Recessed stone cave rib arches tucked cleanly inside the cavern vault */}
+      {archPositions.map((ax) => (
+        <group key={ax} position={[ax, 0, -1.65]}>
+          <mesh position={[0, 0.85, 0]}>
+            <boxGeometry args={[0.52, 3.9, 0.28]} />
+            <meshStandardMaterial color="#3c4466" roughness={0.94} />
+          </mesh>
+          <mesh position={[0, 2.7, 0.12]}>
+            <boxGeometry args={[1.35, 0.44, 0.32]} />
+            <meshStandardMaterial color="#465078" roughness={0.92} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Lower stone crystal shelf anchoring floor clusters */}
+      <mesh position={[0, -1.02, -1.28]}>
+        <boxGeometry args={[19.4, 0.52, 0.45]} />
+        <meshStandardMaterial color="#4a5378" roughness={0.95} />
+      </mesh>
+
+      {/* Clustered multi-spire pastel crystals anchored to ceiling & rock shelves */}
       <instancedMesh ref={crystalRef} args={[undefined, undefined, crystalCount]}>
         <octahedronGeometry args={[1, 0]} />
         <meshStandardMaterial roughness={0.26} metalness={0.1} emissive="#9db5ff" emissiveIntensity={0.68} />
@@ -760,7 +857,7 @@ function CrystalCaveEnvironment() {
 
       {/* Subtle crystal reflection sheen on tracks & wet stone */}
       <mesh position={[0, -1.08, 0.42]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[25, 1.15]} />
+        <planeGeometry args={[19.8, 1.15]} />
         <meshBasicMaterial
           ref={sheenMatRef}
           color="#c5dcff"
@@ -771,8 +868,8 @@ function CrystalCaveEnvironment() {
       </mesh>
 
       {/* Natural daylight welcoming beam at cave exit (right end of crystal cavern) */}
-      <mesh position={[10.8, 1.5, -1.0]}>
-        <circleGeometry args={[4.4, 24]} />
+      <mesh position={[9.4, 1.5, -1.0]}>
+        <circleGeometry args={[4.2, 24]} />
         <meshBasicMaterial
           ref={exitGlowMatRef}
           color="#fff4db"
@@ -979,9 +1076,52 @@ export function DioramaWorld() {
       [25, 0.6],
       [28, -0.25],
       [31, 0.95],
-      [35, 0.9],
-      [37, -0.15],
-      [39, -1.0],
+      [34.2, 0.72],
+      [36.8, 0.05],
+      [38.8, -0.55],
+      [41.0, -1.35],
+    ];
+    return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
+  }, []);
+
+  // Coastal rocky headland ramping organically from Stormy Sea into Part 2 Rock Tunnel (p ~ 0.345..0.385)
+  const seaToTunnelCliffGeo = useMemo(() => {
+    const pts: [number, number][] = [
+      [47.5, -1.35],
+      [49.6, -0.25],
+      [51.4, 0.95],
+      [53.4, 2.35],
+      [55.6, 2.75],
+      [57.2, 1.9],
+      [57.8, -1.35],
+    ];
+    return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
+  }, []);
+
+  // Tall misty rocky mountain pass ridge framing GA CHÔNG CHÊNH (0.441) and masking painted ocean horizon below
+  const mountainStationRidgeGeo = useMemo(() => {
+    const pts: [number, number][] = [
+      [54.5, -1.35],
+      [57.5, 2.6],
+      [60.2, 3.75],
+      [63.0, 2.85],
+      [65.8, 4.15],
+      [69.0, 3.35],
+      [72.5, 2.15],
+      [75.5, -1.35],
+    ];
+    return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
+  }, []);
+
+  const mountainStationForeGeo = useMemo(() => {
+    const pts: [number, number][] = [
+      [55.5, -1.35],
+      [58.8, 1.45],
+      [62.4, 1.85],
+      [66.2, 1.65],
+      [70.2, 2.05],
+      [74.2, 0.85],
+      [76.0, -1.35],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
@@ -1008,6 +1148,9 @@ export function DioramaWorld() {
       meadowHillGeo.dispose();
       canyonBackGeo.dispose();
       canyonFrontGeo.dispose();
+      seaToTunnelCliffGeo.dispose();
+      mountainStationRidgeGeo.dispose();
+      mountainStationForeGeo.dispose();
       flowerHillGeo.dispose();
     };
   }, [
@@ -1017,6 +1160,9 @@ export function DioramaWorld() {
     meadowHillGeo,
     canyonBackGeo,
     canyonFrontGeo,
+    seaToTunnelCliffGeo,
+    mountainStationRidgeGeo,
+    mountainStationForeGeo,
     flowerHillGeo,
   ]);
 
@@ -1037,10 +1183,10 @@ export function DioramaWorld() {
     }
 
     if (tunnelOverlayMatRef.current) {
-      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
+      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.28;
     }
     if (tunnelCeilingMatRef.current) {
-      tunnelCeilingMatRef.current.uniforms.uOpacity.value = atmo.tunnelDarkness * 0.72;
+      tunnelCeilingMatRef.current.uniforms.uOpacity.value = atmo.tunnelDarkness * 0.54;
       tunnelCeilingMatRef.current.visible = atmo.tunnelDarkness > 0.005;
     }
     if (exitBloomMatRef.current) {
@@ -1100,7 +1246,7 @@ export function DioramaWorld() {
         <Cottage position={[10.2, -0.45, 0.45]} scale={1.08} />
         <Cottage position={[16.0, -0.62, 0.6]} scale={0.9} />
 
-        {/* Stage 2: Grand Canyon layered sandstone walls (no falling rocks) */}
+        {/* Stage 2: Grand Canyon layered sandstone walls stepping down into the coast */}
         <mesh geometry={canyonBackGeo} position={[0, 0, -0.4]}>
           <meshStandardMaterial color="#b98664" roughness={0.95} transparent opacity={0.9} />
         </mesh>
@@ -1108,7 +1254,18 @@ export function DioramaWorld() {
           <meshStandardMaterial color="#9e6d50" roughness={0.94} />
         </mesh>
 
-        {/* Stage 2B Ocean Waves rendered below */}
+        {/* Stage 2B -> 2C coastal cliff ramp leading from Stormy Sea into the Rock Tunnel */}
+        <mesh geometry={seaToTunnelCliffGeo} position={[0, 0, 0.1]}>
+          <meshStandardMaterial color="#58646e" roughness={0.95} />
+        </mesh>
+
+        {/* Misty mountain pass ridges behind GA CHÔNG CHÊNH (0.441) bridging Rock Tunnel & Crystal Cave */}
+        <mesh geometry={mountainStationRidgeGeo} position={[0, 0, -0.55]}>
+          <meshStandardMaterial color="#737f8c" roughness={0.95} />
+        </mesh>
+        <mesh geometry={mountainStationForeGeo} position={[0, 0, 0.05]}>
+          <meshStandardMaterial color="#5c6773" roughness={0.95} />
+        </mesh>
 
         {/* Stage 3 Outdoor Segment (after Crystal Cave exit 0.558): Lush Pastel Flower Meadow */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
@@ -1144,13 +1301,14 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === PART 2 DARK TUNNEL ENTRANCE (0.366) & EXIT BEFORE GA NHỮNG VẤT VẢ (0.420) === */}
+      {/* === PART 2 CUTAWAY ROCK TUNNEL (0.366 -> 0.414) BEFORE GA CHÔNG CHÊNH (0.441) === */}
+      <RockTunnelEnvironment />
       <MountainCavePortal anchorProgress={0.366} isExit={false} />
-      <MountainCavePortal anchorProgress={0.42} isExit={true} />
+      <MountainCavePortal anchorProgress={0.414} isExit={true} />
 
-      {/* === PART 3 LUMINOUS CRYSTAL CAVE (0.458 -> 0.558) === */}
+      {/* === PART 3 LUMINOUS CRYSTAL CAVE (0.476 -> 0.558, cleanly right of GA CHÔNG CHÊNH) === */}
       <CrystalCaveEnvironment />
-      <MountainCavePortal anchorProgress={0.458} isExit={false} tone="crystal" />
+      <MountainCavePortal anchorProgress={0.476} isExit={false} tone="crystal" />
       <MountainCavePortal anchorProgress={0.558} isExit={true} tone="crystal" />
 
       {/* === TUNNEL INTERIOR DARKENING (soft feathered gradient, no hard horizontal seam) === */}

@@ -21,6 +21,9 @@ describe('2.5D diorama and weather math', () => {
     expect(computeBackdropWeights(0.06)[0]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.19)[1]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.34)[2]).toBeCloseTo(1, 5);
+    // GA NHỮNG VẤT VẢ (0.441) must remain on misty rocky/storm backdrop with zero premature flowers
+    expect(computeBackdropWeights(0.441)[2]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.441)[3]).toBeCloseTo(0, 5);
     expect(computeBackdropWeights(0.615)[3]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.82)[4]).toBeCloseTo(1, 5);
   });
