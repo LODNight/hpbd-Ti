@@ -710,8 +710,8 @@ export function DioramaWorld() {
       tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
     }
 
-    // Scroll painterly foreground ground texture smoothly & adapt color to canyon/ocean/night
-    groundGrassTex.offset.x = p * WORLD_SPAN * 0.35;
+    // Scroll painterly foreground ground texture smoothly at railway speed & adapt color to canyon/ocean/night
+    groundGrassTex.offset.x = p * WORLD_SPAN * 0.7;
     if (groundMatRef.current) {
       if (atmo.nightFactor > 0.2) {
         tempGroundTint.set('#6d7d94');
@@ -728,7 +728,7 @@ export function DioramaWorld() {
     }
 
     if (trackTiesRef.current) {
-      const scroll = (p * WORLD_SPAN) % 0.6;
+      const scroll = (p * WORLD_SPAN * 2) % 0.6;
       for (let i = 0; i < TIE_COUNT; i++) {
         const tx = -16 + i * 0.6 - scroll;
         dummy.position.set(tx, -1.16, 0.4);

@@ -71,8 +71,8 @@ export function useJourneyScroll(
       if (Math.abs(dx) < 0.25) return;
 
       const width = Math.max(el.clientWidth || window.innerWidth || 800, 320);
-      // Extended leisurely journey: ~18 screen-widths of comfortable horizontal drag (~3.5+ drags per chapter)
-      const deltaProgress = dx / (width * 18);
+      // Doubled leisurely journey: ~36 screen-widths of horizontal drag (2x length per section)
+      const deltaProgress = dx / (width * 36);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
       if (journeyStore.targetProgress > 0.004) {
         markStarted();
@@ -92,7 +92,7 @@ export function useJourneyScroll(
       if (journeyStore.isLocked) return;
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      const deltaProgress = rawDelta * 0.000085;
+      const deltaProgress = rawDelta * 0.0000425;
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
       if (journeyStore.targetProgress > 0.004) {
         markStarted();
