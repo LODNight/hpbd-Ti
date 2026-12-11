@@ -1,4 +1,4 @@
-import { createMemoryPlaceholderSvg } from './placeholderArt';
+import { RAW_MEMORY_MANIFEST } from './memoriesManifest';
 
 export type StageId =
   | 'station-start'
@@ -7,6 +7,8 @@ export type StageId =
   | 'storm'
   | 'tunnel'
   | 'flowers'
+  | 'birthday'
+  | 'special'
   | 'station-end';
 
 export interface StageConfig {
@@ -23,6 +25,7 @@ export interface DialogueBeat {
   at: number;
   speaker?: string;
   text: string;
+  variant?: 'story' | 'transition';
 }
 
 export interface MemoryPhoto {
@@ -31,7 +34,7 @@ export interface MemoryPhoto {
   title: string;
   caption: string;
   date: string;
-  /** Đường dẫn ảnh: đặt ảnh thật vào `public/memories/` rồi đổi thành `'/memories/ten-anh.jpg'` */
+  /** Đường dẫn ảnh/video trong `public/memories/` */
   src: string;
   /** Mốc tiến độ trung tâm [0..1] khi tấm ảnh bay qua màn hình */
   appearAt: number;
@@ -40,13 +43,33 @@ export interface MemoryPhoto {
   /** Vị trí dọc tương đối trong tầng trên (0.08 -> 0.42 của chiều cao màn hình) */
   laneY: number;
   aspect: 'portrait' | 'landscape' | 'square';
+  mediaType?: 'image' | 'video';
+}
+
+export interface OpeningGreetingConfig {
+  lines: string[];
+  hint: string;
+}
+
+export interface BirthdayWishConfig {
+  eyebrow: string;
+  title: string;
+  lines: string[];
+  transitionLine: string;
+  continueLabel: string;
 }
 
 export interface EndingWishConfig {
   eyebrow: string;
   title: string;
+  timestamp: string;
+  promptTitle: string;
+  promptAction: string;
+  preTimestampLines: string[];
   lines: string[];
   signature: string;
+  closingSubtext: string;
+  closingMain: string;
   replayLabel: string;
 }
 
@@ -55,309 +78,233 @@ export const AUDIO_CONFIG = {
   bgmSrc: '/audio/bgm.mp3',
 };
 
+export const OPENING_GREETING: OpeningGreetingConfig = {
+  lines: [
+    'Chào em, Ti!',
+    'Trang web này là toàn bộ tấm lòng, cũng như tình cảm mà anh dành cho em nè.',
+    'Anh hong biết là nên bắt đầu từ đâu cả hehee, nên anh đi từ đầu luôn nhé.',
+    'Nó có hơi dài é, mong là em sẽ dõi theo tới điểm cuối cùng của hành trình này nhen.',
+    'H thì mình cùng lên tàu thuii!',
+  ],
+  hint: 'Kéo sang trái để bắt đầu chuyến đi',
+};
+
 export const JOURNEY_STAGES: StageConfig[] = [
-  { id: 'station-start', name: 'Ga Khởi Đầu', start: 0.0, end: 0.03, accentHex: '#6c8b74' },
-  { id: 'meadow', name: 'Cánh Đồng Cỏ', start: 0.03, end: 0.22, accentHex: '#73956f' },
-  { id: 'mountains', name: 'Hẻm Núi Cát Bụi', start: 0.22, end: 0.4, accentHex: '#b38361' },
-  { id: 'storm', name: 'Biển Lặng & Giông Bão', start: 0.4, end: 0.58, accentHex: '#4f6d82' },
-  { id: 'tunnel', name: 'Đường Hầm Vách Núi', start: 0.58, end: 0.68, accentHex: '#9e8a6c' },
-  { id: 'flowers', name: 'Thảo Nguyên Hoa', start: 0.68, end: 0.88, accentHex: '#c8848c' },
-  { id: 'station-end', name: 'Nhà Ga Điểm Cuối', start: 0.88, end: 1.0, accentHex: '#c99b5b' },
+  { id: 'station-start', name: 'Ga Khởi Hành', start: 0.0, end: 0.02, accentHex: '#6c8b74' },
+  { id: 'meadow', name: 'Chặng 1 · Khởi Đầu', start: 0.02, end: 0.14, accentHex: '#73956f' },
+  { id: 'mountains', name: 'Chặng 2 · Những Vất Vả', start: 0.14, end: 0.27, accentHex: '#b38361' },
+  { id: 'storm', name: 'Chặng 2 · Biển Giông', start: 0.27, end: 0.4, accentHex: '#4f6d82' },
+  { id: 'tunnel', name: 'Chặng 2 · Đường Hầm', start: 0.4, end: 0.48, accentHex: '#9e8a6c' },
+  { id: 'flowers', name: 'Chặng 3 · Niềm Vui Của Em', start: 0.48, end: 0.67, accentHex: '#c8848c' },
+  { id: 'birthday', name: 'Chặng 4 · Sinh Nhật', start: 0.67, end: 0.79, accentHex: '#d4a259' },
+  { id: 'special', name: 'Chặng 5 · Đặc Biệt', start: 0.79, end: 0.96, accentHex: '#9b8ec4' },
+  { id: 'station-end', name: 'Góc Nhỏ Cuối Sân Ga', start: 0.96, end: 1.0, accentHex: '#c99b5b' },
 ];
 
 export const DIALOGUE_BEATS: DialogueBeat[] = [
+  // Chặng 1: Khởi đầu (16 ảnh)
   {
     id: 'b-01',
     stageId: 'meadow',
-    at: 0.035,
-    text: 'Chuyến tàu nhỏ rời ga, chậm rãi lăn bánh qua những ngày đầu thật nhẹ nhàng.',
+    at: 0.022,
+    text: 'Hãy cùng nhìn lại khởi đầu nè. Anh hong biết nên lấy từ thời điểm nào nên anh lấy tổng hợp lun nhen hehehe.',
   },
   {
     id: 'b-02',
     stageId: 'meadow',
-    at: 0.082,
-    text: 'Bên ngoài cửa sổ là cánh đồng cỏ lượn trong gió, những ngôi nhà nhỏ và dãy núi xa phủ nắng.',
+    at: 0.118,
+    text: 'Khởi đầu lúc nào cũng có những lúc vui, những lúc nhìn lại và cả những lúc khiến ta phải dừng lại một nhịp ha.',
   },
   {
     id: 'b-03',
     stageId: 'meadow',
-    at: 0.128,
-    text: 'Những cuộc trò chuyện vu vơ ngày ấy, không ngờ lại mở ra cả một hành trình dài.',
+    at: 0.133,
+    variant: 'transition',
+    text: 'Cùng nhau đi tiếp nào!',
   },
+
+  // Chặng 2: Những vất vả (42 ảnh: Hẻm núi -> Biển giông -> Đường hầm)
   {
     id: 'b-04',
     stageId: 'mountains',
-    at: 0.23,
-    text: 'Đường ray dẫn vào một hẻm núi lớn, gió thổi tung những lớp cát bụi mờ ảo dọc triền đá.',
+    at: 0.144,
+    text: 'Trên chặng đường hiện tại, lúc nào cũng luôn có những giai đoạn khó khăn cả.',
   },
   {
     id: 'b-05',
     stageId: 'mountains',
-    at: 0.285,
-    text: 'Có lúc chông gai, cát bụi mịt mù phía trước, nhưng chuyến tàu vẫn giữ nhịp đi tiếp.',
+    at: 0.185,
+    text: 'Cũng có những vấn đề mà bản thân dường như khiến bản thân mệt mỏi đi rất nhiều.',
   },
   {
     id: 'b-06',
     stageId: 'storm',
-    at: 0.405,
-    text: 'Tàu chạy ngang qua mặt biển rộng lặng sóng, gió biển mằn mặn thổi nhẹ ngoài khung cửa.',
+    at: 0.274,
+    text: 'Anh nghĩ rằng, đôi khi nhìn lại những điều ấy cũng chẳng dễ dàng gì đâu ha.',
   },
   {
     id: 'b-07',
-    stageId: 'storm',
-    at: 0.46,
-    text: 'Sóng biển bỗng dâng lớn dần, mưa gió ập tới cùng ánh chớp lóe sáng giữa trời khơi — nhưng cạnh cậu vẫn thấy ấm.',
+    stageId: 'tunnel',
+    at: 0.404,
+    text: 'Nhưng mà em giỏi lắm nè. Mọi thứ em đều đã cố gắng vượt qua ruì.',
   },
   {
     id: 'b-08',
     stageId: 'tunnel',
-    at: 0.585,
-    text: 'Tàu chui vào đường hầm sâu trong vách núi — một khoảng lặng ấm áp với ánh đèn toa tàu.',
-  },
-  {
-    id: 'b-08b',
-    stageId: 'tunnel',
-    at: 0.625,
-    text: 'Giữa không gian tĩnh lặng ấy, từng khoảnh khắc đáng nhớ lại nhẹ nhàng hiện lên trước mắt.',
+    at: 0.43,
+    text: 'Tuy cũng có những thứ khi nhìn lại khiến bản thân hong vui, nhưng anh nghĩ rằng chính những trải nghiệm ấy cũng đã góp phần tạo nên em của hiện tại nè.',
   },
   {
     id: 'b-09',
-    stageId: 'flowers',
-    at: 0.69,
-    text: 'Ánh sáng ùa tới… chuyến tàu lướt ra giữa một thảo nguyên hoa bạt ngàn rực rỡ.',
+    stageId: 'tunnel',
+    at: 0.456,
+    text: 'Anh mong em sẽ luôn nhớ rằng, những nỗ lực của em đều rất đáng trân trọng.',
   },
   {
     id: 'b-10',
-    stageId: 'flowers',
-    at: 0.805,
-    text: 'Mọi chặng đường đã đi qua đều đáng giá, khi cuối cùng ta được ngắm khoảnh khắc này cùng nhau.',
+    stageId: 'tunnel',
+    at: 0.473,
+    variant: 'transition',
+    text: 'Sau những vất vả đó, lại sẽ có những cánh cửa sáng được mở ra.',
   },
+
+  // Chặng 3: Niềm vui của em (27 ảnh)
   {
     id: 'b-11',
-    stageId: 'station-end',
-    at: 0.89,
-    text: 'Trời đã dịu tối, ánh đèn nhà ga điểm cuối sáng lên ấm áp…',
+    stageId: 'flowers',
+    at: 0.486,
+    text: 'Và rồi, sau những ngày tháng ấy, vẫn có thật nhiều niềm vui xuất hiện nè.',
   },
   {
     id: 'b-12',
-    stageId: 'station-end',
-    at: 0.925,
-    text: 'Chuyến tàu dừng bánh. Có một lời nhắn nhỏ đang chờ ở khe cửa toa tàu.',
+    stageId: 'flowers',
+    at: 0.535,
+    text: 'Nhìn lại hành trình này, em lúc nào cũng tươi cười cả. Anh rất rất yêu nụ cười này é hehehe.',
+  },
+  {
+    id: 'b-13',
+    stageId: 'flowers',
+    at: 0.605,
+    text: 'Nhìn thấy em vui, là anh cảm thấy như bình minh đón nắng sớm é kkk. Ấm áp và rạng ngời ko thể tả nè.',
+  },
+  {
+    id: 'b-14',
+    stageId: 'flowers',
+    at: 0.642,
+    text: 'Anh mong rằng em sẽ luôn giữ được nụ cười này, dù phía trước có bao nhiêu điều đang chờ đón đi nữa.',
+  },
+  {
+    id: 'b-15',
+    stageId: 'flowers',
+    at: 0.662,
+    variant: 'transition',
+    text: 'Chúng ta cùng đi tới chặng cuối thoii!',
+  },
+
+  // Chặng 4: Sinh nhật (18 ảnh)
+  {
+    id: 'b-16',
+    stageId: 'birthday',
+    at: 0.674,
+    text: 'Anh khá nôn tới ngày này é. Vì có khá nhiều điều anh chưa từng làm bao giờ, nay anh lại kiên trì và quyết tâm làm nó tới vậy hehee.',
+  },
+  {
+    id: 'b-17',
+    stageId: 'birthday',
+    at: 0.722,
+    text: 'Chỉ mong là em cảm nhận được và vui vì điều đó thui.',
+  },
+  {
+    id: 'b-18',
+    stageId: 'birthday',
+    at: 0.78,
+    variant: 'transition',
+    text: 'Hehehe, đây là một món quà đặc biệt anh gửi tới em.',
+  },
+
+  // Chặng 5: Đặc biệt (29 ảnh)
+  {
+    id: 'b-19',
+    stageId: 'special',
+    at: 0.794,
+    text: 'Đây có lẽ là khoảng khắc anh dành riêng cho em hen.',
+  },
+  {
+    id: 'b-20',
+    stageId: 'special',
+    at: 0.835,
+    text: 'Thời gian này anh rất rất vui luôn, vì đã có được em là người đồng hành trên chặng đường sắp tới nè. Có lẽ đây cũng là những khoảnh khắc mà anh muốn lưu giữ thật lâu.',
+  },
+  {
+    id: 'b-21',
+    stageId: 'special',
+    at: 0.892,
+    text: 'Thật sự, tới hiện tại, khi nhìn lại, anh vẫn còn chưa thật sự tin là mình đã làm được é. Được đồng hành cùng em nè.',
+  },
+  {
+    id: 'b-22',
+    stageId: 'special',
+    at: 0.922,
+    text: 'Hong biết cảm xúc của em như thế nào ha. Nhưng mà với anh, những khoảnh khắc này thật sự rất đáng trân trọng.',
+  },
+  {
+    id: 'b-23',
+    stageId: 'special',
+    at: 0.942,
+    text: 'Anh mong rằng chúng ta sẽ còn có thêm thật nhiều kỷ niệm đẹp nữa.',
+  },
+  {
+    id: 'b-24',
+    stageId: 'special',
+    at: 0.955,
+    variant: 'transition',
+    text: 'Chuyến tàu sắp đến điểm dừng rồi nè. Nhưng mà anh vẫn còn một điều muốn gửi đến em.',
   },
 ];
 
-export const MEMORY_PHOTOS: MemoryPhoto[] = [
-  // Chặng 1: Đồng cỏ
-  {
-    id: 'm-01',
-    stageId: 'meadow',
-    title: 'Ngày đầu gặp gỡ',
-    caption: 'Khoảnh khắc đầu tiên khiến mọi thứ xung quanh bỗng trở nên dịu dàng hơn.',
-    date: 'Chặng 01 · Khởi đầu',
-    src: createMemoryPlaceholderSvg(1, 'Ngày đầu gặp gỡ', '#73956f'),
-    appearAt: 0.06,
-    tiltDeg: -7,
-    laneY: 0.14,
-    aspect: 'portrait',
-  },
-  {
-    id: 'm-02',
-    stageId: 'meadow',
-    title: 'Buổi chiều gió nhẹ',
-    caption: 'Những câu chuyện kể mãi không hết bên ly nước mát giữa chiều nắng nhạt.',
-    date: 'Chặng 01 · Khởi đầu',
-    src: createMemoryPlaceholderSvg(2, 'Buổi chiều gió nhẹ', '#73956f'),
-    appearAt: 0.105,
-    tiltDeg: 8,
-    laneY: 0.22,
-    aspect: 'landscape',
-  },
-  {
-    id: 'm-03',
-    stageId: 'meadow',
-    title: 'Nụ cười trên đồng cỏ',
-    caption: 'Một tấm ảnh nhỏ lưu giữ sự bình yên thật giản dị của hai đứa.',
-    date: 'Chặng 01 · Khởi đầu',
-    src: createMemoryPlaceholderSvg(3, 'Nụ cười trên đồng cỏ', '#73956f'),
-    appearAt: 0.155,
-    tiltDeg: -10,
-    laneY: 0.15,
-    aspect: 'square',
-  },
-  {
-    id: 'm-04',
-    stageId: 'meadow',
-    title: 'Ngôi nhà ven đồi',
-    caption: 'Ước gì thời gian lúc ấy cứ trôi chậm rãi như mây trên đỉnh núi.',
-    date: 'Chặng 01 · Khởi đầu',
-    src: createMemoryPlaceholderSvg(4, 'Ngôi nhà ven đồi', '#73956f'),
-    appearAt: 0.195,
-    tiltDeg: 5,
-    laneY: 0.2,
-    aspect: 'portrait',
-  },
+export const MEMORY_PHOTOS: MemoryPhoto[] = RAW_MEMORY_MANIFEST;
 
-  // Chặng 2: Hẻm núi lớn & cát bụi
-  {
-    id: 'm-05',
-    stageId: 'mountains',
-    title: 'Những ngày bận rộn',
-    caption: 'Dù đường qua hẻm núi có bụi mờ và mệt một chút, vẫn luôn có nhau cổ vũ.',
-    date: 'Chặng 02 · Hẻm núi',
-    src: createMemoryPlaceholderSvg(5, 'Những ngày bận rộn', '#b38361'),
-    appearAt: 0.255,
-    tiltDeg: -9,
-    laneY: 0.16,
-    aspect: 'landscape',
-  },
-  {
-    id: 'm-06',
-    stageId: 'mountains',
-    title: 'Cùng nhau vượt dốc',
-    caption: 'Từng thử thách nho nhỏ qua đi lại làm tụi mình hiểu nhau hơn một chút.',
-    date: 'Chặng 02 · Hẻm núi',
-    src: createMemoryPlaceholderSvg(6, 'Cùng nhau vượt dốc', '#b38361'),
-    appearAt: 0.32,
-    tiltDeg: 9,
-    laneY: 0.23,
-    aspect: 'portrait',
-  },
-  {
-    id: 'm-07',
-    stageId: 'mountains',
-    title: 'Điểm tựa bình yên',
-    caption: 'Cảm ơn vì đã luôn kiên nhẫn và nắm tay thật chặt.',
-    date: 'Chặng 02 · Hẻm núi',
-    src: createMemoryPlaceholderSvg(7, 'Điểm tựa bình yên', '#b38361'),
-    appearAt: 0.37,
-    tiltDeg: -6,
-    laneY: 0.14,
-    aspect: 'square',
-  },
-
-  // Chặng 3: Mặt biển lặng -> Sóng lớn & mưa giông
-  {
-    id: 'm-08',
-    stageId: 'storm',
-    title: 'Chiều biển lặng',
-    caption: 'Gió biển đầu chiều thật êm, trước khi những cơn sóng ngoài khơi nổi lên.',
-    date: 'Chặng 03 · Biển & Bão',
-    src: createMemoryPlaceholderSvg(8, 'Chiều biển lặng', '#4f6d82'),
-    appearAt: 0.425,
-    tiltDeg: 7,
-    laneY: 0.16,
-    aspect: 'portrait',
-  },
-  {
-    id: 'm-09',
-    stageId: 'storm',
-    title: 'Ánh đèn qua khung kính',
-    caption: 'Những giọt mưa lăn dài trên cửa sổ tàu, phản chiếu bao kỷ niệm khó quên.',
-    date: 'Chặng 03 · Biển & Bão',
-    src: createMemoryPlaceholderSvg(9, 'Ánh đèn qua khung kính', '#4f6d82'),
-    appearAt: 0.5,
-    tiltDeg: -11,
-    laneY: 0.22,
-    aspect: 'landscape',
-  },
-  {
-    id: 'm-10',
-    stageId: 'storm',
-    title: 'Sau cơn mưa trời lại sáng',
-    caption: 'Không cơn bão nào kéo dài mãi, miễn là mình đừng rời chuyến tàu này.',
-    date: 'Chặng 03 · Biển & Bão',
-    src: createMemoryPlaceholderSvg(10, 'Sau cơn mưa trời lại sáng', '#4f6d82'),
-    appearAt: 0.55,
-    tiltDeg: 6,
-    laneY: 0.15,
-    aspect: 'square',
-  },
-
-  // Chặng 4a: Bên trong đường hầm (3 ô ảnh kỷ niệm ấm áp)
-  {
-    id: 'm-t1',
-    stageId: 'tunnel',
-    title: 'Khoảng lặng trong hầm',
-    caption: 'Ánh đèn vàng hắt nhẹ qua khung cửa, giữ lại những điều bình yên nhất.',
-    date: 'Chặng 04 · Trong đường hầm',
-    src: createMemoryPlaceholderSvg(11, 'Khoảng lặng trong hầm', '#9e8a6c'),
-    appearAt: 0.603,
-    tiltDeg: -7,
-    laneY: 0.18,
-    aspect: 'landscape',
-  },
-  {
-    id: 'm-t2',
-    stageId: 'tunnel',
-    title: 'Điều muốn giữ mãi',
-    caption: 'Có những kỉ niệm càng nhìn lại càng thấy quý giá theo thời gian.',
-    date: 'Chặng 04 · Trong đường hầm',
-    src: createMemoryPlaceholderSvg(12, 'Điều muốn giữ mãi', '#9e8a6c'),
-    appearAt: 0.645,
-    tiltDeg: 8,
-    laneY: 0.22,
-    aspect: 'portrait',
-  },
-  {
-    id: 'm-t3',
-    stageId: 'tunnel',
-    title: 'Sắp tới ánh sáng rồi',
-    caption: 'Chỉ còn một đoạn ngắn nữa thôi, khung cảnh đẹp nhất đang chờ phía trước.',
-    date: 'Chặng 04 · Trong đường hầm',
-    src: createMemoryPlaceholderSvg(13, 'Sắp tới ánh sáng rồi', '#9e8a6c'),
-    appearAt: 0.668,
-    tiltDeg: -6,
-    laneY: 0.16,
-    aspect: 'square',
-  },
-
-  // Chặng 4b: Thảo nguyên hoa kéo dài lướt êm
-  {
-    id: 'm-11',
-    stageId: 'flowers',
-    title: 'Ánh nắng đầu tiên',
-    caption: 'Khoảnh khắc bước ra khỏi đường hầm và thấy cả bầu trời bừng sáng.',
-    date: 'Chặng 04 · Thảo nguyên hoa',
-    src: createMemoryPlaceholderSvg(14, 'Ánh nắng đầu tiên', '#c8848c'),
-    appearAt: 0.72,
-    tiltDeg: -8,
-    laneY: 0.16,
-    aspect: 'landscape',
-  },
-  {
-    id: 'm-12',
-    stageId: 'flowers',
-    title: 'Giữa mùa hoa nở',
-    caption: 'Mong tuổi mới của cậu lúc nào cũng rực rỡ và thơm ngát như thảo nguyên này.',
-    date: 'Chặng 04 · Thảo nguyên hoa',
-    src: createMemoryPlaceholderSvg(15, 'Giữa mùa hoa nở', '#c8848c'),
-    appearAt: 0.775,
-    tiltDeg: 9,
-    laneY: 0.22,
-    aspect: 'portrait',
-  },
-  {
-    id: 'm-13',
-    stageId: 'flowers',
-    title: 'Khoảnh khắc rạng rỡ nhất',
-    caption: 'Chúc mọi điều dịu dàng nhất trên thế gian đều tìm đến với cậu.',
-    date: 'Chặng 04 · Thảo nguyên hoa',
-    src: createMemoryPlaceholderSvg(16, 'Khoảnh khắc rạng rỡ nhất', '#c8848c'),
-    appearAt: 0.845,
-    tiltDeg: -5,
-    laneY: 0.15,
-    aspect: 'square',
-  },
-];
+export const BIRTHDAY_WISH: BirthdayWishConfig = {
+  eyebrow: 'Chặng 4 · Sinh nhật của em',
+  title: 'Sinh nhật vui vẻ nhen, Ti!',
+  lines: [
+    'Khi anh viết dòng này, cũng là thời điểm ngày sinh nhật của em nè.',
+    'Tuy là hiện tại sinh nhật này có thể khiến em suy nghĩ đôi điều và có phần nặng lòng nữa, nhưng mà cảm ơn em vì đã luôn mạnh mẽ nè.',
+    'Chúc em tuổi mới thêm phần rạng rỡ, rực rỡ, có thêm sức khỏe, thêm phần dũng cảm làm mọi thứ mà em mong muốn.',
+    'Mong rằng những ngày sắp tới sẽ mang đến cho em thật nhiều điều tốt đẹp.',
+    'Sinh nhật vui vẻ nhen!',
+  ],
+  transitionLine: 'Hehehe, đây là một món quà đặc biệt anh gửi tới em.',
+  continueLabel: 'Lên toa tàu đặc biệt',
+};
 
 export const ENDING_WISH: EndingWishConfig = {
-  eyebrow: 'Ga Điểm Cuối · Sinh Nhật Vui Vẻ',
-  title: 'Chúc mừng sinh nhật cậu',
-  lines: [
-    'Cảm ơn cậu vì đã cùng đi qua biết bao chặng đường, từ những ngày nắng nhẹ đến cả những chiều mưa giông.',
-    'Chúc tuổi mới của cậu luôn thật bình yên, thật nhiều tiếng cười và rực rỡ như thảo nguyên hoa vừa đi qua.',
-    'Mong rằng trên những chuyến tàu tiếp theo, chúng mình vẫn luôn ngồi cạnh nhau như thế này nhé.',
+  eyebrow: 'Góc nhỏ cuối sân ga',
+  title: 'Một chút tâm sự của anh',
+  timestamp: '12/12 — 03:20',
+  promptTitle: 'Một tờ giấy viết tay nằm ở góc sân ga',
+  promptAction: 'Chạm để mở lá thư',
+  preTimestampLines: [
+    'Chỉ trong 1 tuần này thoi, mà ông trời như đang tạo ra thử thách cho 2 ta sau một thời gian lặng gió ha.',
+    'Biết bao nhiêu là chuyện anh vô tình khiến em buồn nè.',
+    'Thật lòng thì anh không mong muốn sẽ khiến em buồn một chút nào đâu.',
   ],
-  signature: 'Từ người luôn đồng hành cùng cậu',
+  lines: [
+    'Hiện tại thì anh cũng hơi bối rối khi viết những dòng này é babe.',
+    'Anh đang hong biết là bản thân anh có đang thật sự cố gắng vì em hong, nhưng sao 4 năm qua đồng hành cùng em, anh lại chưa đủ hiểu em, để rồi dẫn tới những chuyện hong mong muốn thế này nè.',
+    'Anh đã hiểu hơn về những gì bản thân mình đang gặp phải, cũng hiểu rằng có những cảm xúc của em mà anh đã chưa thật sự lắng nghe và nhìn nhận đúng.',
+    'Anh không muốn lấy việc mình yêu em để giải thích cho những điều anh đã làm em buồn.',
+    'Anh nghĩ rằng bản thân cần phải học cách hiểu em nhiều hơn, không chỉ qua những lúc em vui vẻ, mà cả những lúc em mệt mỏi, khó chịu hay không muốn nói chuyện nữa.',
+    'Anh không mong em phải bỏ qua những điều ấy ngay lập tức, cũng không muốn em phải cố gắng vui vẻ chỉ vì món quà này.',
+    'Anh chỉ hy vọng em có thể cảm nhận được rằng anh thật sự trân trọng em, và anh sẽ cố gắng để những điều anh làm trong hiện tại không tiếp tục khiến em buồn nữa.',
+    'Anh yêu em, yêu hơn tất cả những gì mà anh đang có nữa.',
+    'Chỉ là đôi khi anh vẫn chưa biết nên thể hiện nó như thế nào, để em có thể cảm nhận được tình cảm ấy một cách rõ ràng hơn.',
+    'Anh không biết nên nói như thế nào nữa nè.',
+    'Có lẽ đây là món quà đầu tiên anh tự tay làm dành cho một người mà anh muốn cùng mình đi thật lâu.',
+    'Cảm ơn em vì đã xuất hiện trong hành trình của anh.',
+  ],
+  signature: 'Thương em nhiều.',
+  closingSubtext: 'Chuyến tàu đã đến điểm dừng rồi nè.',
+  closingMain: 'Cảm ơn em vì đã cùng anh đi hết hành trình này.',
   replayLabel: 'Đi lại chuyến tàu',
 };

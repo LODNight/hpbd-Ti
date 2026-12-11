@@ -41,6 +41,7 @@ interface StationBuildingProps {
   title: string;
   subtitle: string;
   isArrival?: boolean;
+  isFinalCorner?: boolean;
 }
 
 function StationBuilding({
@@ -48,6 +49,7 @@ function StationBuilding({
   title,
   subtitle,
   isArrival = false,
+  isFinalCorner = false,
 }: StationBuildingProps) {
   const groupRef = useRef<THREE.Group>(null);
   const lampLightRef = useRef<THREE.PointLight>(null);
@@ -72,7 +74,11 @@ function StationBuilding({
     }
     if (lampLightRef.current) {
       const atmo = journeyStore.atmosphere;
-      lampLightRef.current.intensity = isArrival ? 0.8 + atmo.nightFactor * 3.8 : 0.9;
+      if (isFinalCorner) {
+        lampLightRef.current.intensity = 0.55 + atmo.nightFactor * 1.4;
+      } else {
+        lampLightRef.current.intensity = isArrival ? 0.8 + atmo.nightFactor * 3.8 : 0.9;
+      }
     }
   });
 
@@ -126,6 +132,34 @@ function StationBuilding({
         distance={10}
         decay={1.8}
       />
+      {isFinalCorner && (
+        <group position={[3.35, 0.24, 0.72]}>
+          {/* Small wooden table at the quiet station corner */}
+          <mesh position={[0, 0.36, 0]}>
+            <boxGeometry args={[0.95, 0.07, 0.55]} />
+            <meshStandardMaterial color="#6e533e" roughness={0.85} />
+          </mesh>
+          <mesh position={[-0.36, 0.18, 0]}>
+            <boxGeometry args={[0.07, 0.36, 0.42]} />
+            <meshStandardMaterial color="#594230" roughness={0.9} />
+          </mesh>
+          <mesh position={[0.36, 0.18, 0]}>
+            <boxGeometry args={[0.07, 0.36, 0.42]} />
+            <meshStandardMaterial color="#594230" roughness={0.9} />
+          </mesh>
+          {/* Folded cream handwritten letter waiting in warm corner light */}
+          <mesh position={[0, 0.415, 0.03]} rotation={[-Math.PI / 2, 0, -0.18]}>
+            <planeGeometry args={[0.36, 0.26]} />
+            <meshStandardMaterial
+              color="#fbf3e1"
+              emissive="#f5d59c"
+              emissiveIntensity={0.35}
+              roughness={0.8}
+            />
+          </mesh>
+          <pointLight position={[0, 0.95, 0.35]} color="#ffcf82" intensity={1.15} distance={4.5} decay={2} />
+        </group>
+      )}
     </group>
   );
 }
@@ -135,15 +169,22 @@ export function StationScene() {
     <>
       <StationBuilding
         anchorProgress={0}
-        title="GA KHỞI ĐẦU"
-        subtitle="Chuyến Tàu Kí Ức"
+        title="GA KHỞI HÀNH"
+        subtitle="Dành riêng cho em, Ti"
         isArrival={false}
       />
       <StationBuilding
-        anchorProgress={1}
+        anchorProgress={0.785}
         title="CHÚC MỪNG SINH NHẬT"
-        subtitle="Điểm Cuối Hành Trình"
+        subtitle="Chặng 4 · Dành cho Ti"
         isArrival={true}
+      />
+      <StationBuilding
+        anchorProgress={0.99}
+        title="GÓC NHỎ CUỐI SÂN GA"
+        subtitle="Điểm dừng hành trình"
+        isArrival={true}
+        isFinalCorner={true}
       />
     </>
   );

@@ -44,30 +44,35 @@ export function computeAudioMix(progress: number): AudioMix {
   const p = clamp01(Number.isFinite(progress) ? progress : 0);
   const atmo = computeAtmospherePalette(p);
 
-  // Đồng cỏ: rõ nhất từ khi rời ga tới trước hẻm núi
-  const meadow = smoothstep(0.0, 0.04, p) * (1 - smoothstep(0.19, 0.25, p));
+  // Đồng cỏ: rõ nhất từ khi rời ga tới trước hẻm núi (Chặng 1: 0.02 -> 0.14)
+  const meadow = smoothstep(0.0, 0.025, p) * (1 - smoothstep(0.115, 0.16, p));
 
   const night = atmo.nightFactor;
   const tunnel = atmo.tunnelDarkness;
   const weather = atmo.weatherIntensity;
   const dust = atmo.dustFactor;
   const petals = atmo.petalFactor;
+  const finalQuiet = smoothstep(0.955, 0.99, p);
 
-  const musicGain = Math.max(0.22, 0.56 - night * 0.28 - tunnel * 0.14 - weather * 0.06);
-  const lowPassHz = Math.max(1400, 14000 - night * 12400 - tunnel * 9000 - weather * 4500);
+  const baseMusicGain = Math.max(0.24, 0.56 - night * 0.24 - tunnel * 0.14 - weather * 0.06);
+  const musicGain = baseMusicGain * (1 - finalQuiet) + 0.06 * finalQuiet;
+  const baseLowPassHz = Math.max(1800, 14000 - night * 10800 - tunnel * 9000 - weather * 4500);
+  const lowPassHz = baseLowPassHz * (1 - finalQuiet) + 1200 * finalQuiet;
 
   return {
     musicGain,
     lowPassHz,
     rainGain: weather * 0.14,
-    windGain: meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06,
+    windGain:
+      (meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06) * (1 - finalQuiet) +
+      0.045 * finalQuiet,
     windToneHz: 260 + dust * 220 + weather * 140,
     birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
     oceanGain: atmo.oceanFactor * (0.14 + weather * 0.16),
     oceanSwellHz: 0.09 + weather * 0.22,
     tunnelGain: tunnel * 0.42,
-    cricketGain: atmo.fireflyFactor * 0.26,
-    melodyDensity: clamp01(1 - tunnel * 0.75 - weather * 0.45 - night * 0.45),
+    cricketGain: atmo.fireflyFactor * (0.26 - finalQuiet * 0.18),
+    melodyDensity: clamp01(1 - tunnel * 0.75 - weather * 0.45 - night * 0.4 - finalQuiet * 0.45),
     thunderEnabled: weather > 0.45,
   };
 }

@@ -511,7 +511,8 @@ export function useJourneyAudio(): {
           void ctx.suspend().catch(() => {});
         }
       } else {
-        journeyStore.isPaused = journeyStore.isPhotoOpen || journeyStore.endingTriggered;
+        journeyStore.isPaused =
+          journeyStore.isPhotoOpen || journeyStore.endingTriggered || journeyStore.birthdayCardOpen;
         if (ctx && ctx.state === 'suspended' && !isMutedRef.current) {
           void ctx.resume().catch(() => {});
         }

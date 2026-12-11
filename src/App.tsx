@@ -11,6 +11,7 @@ import { MemoryLightbox } from './components/MemoryLightbox';
 import { DialogueBar } from './components/DialogueBar';
 import { AudioToggle } from './components/AudioToggle';
 import { JourneyNav } from './components/JourneyNav';
+import { BirthdayWishModal } from './components/BirthdayWishModal';
 import { EndingCard } from './components/EndingCard';
 
 export default function App() {
@@ -72,6 +73,7 @@ export default function App() {
           hasNext={selectedIndex >= 0 && selectedIndex < MEMORY_PHOTOS.length - 1}
         />
         <EndingCard onReplay={handleReplay} />
+        <BirthdayWishModal />
       </main>
     </PortraitGuard>
   );

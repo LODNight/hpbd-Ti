@@ -39,8 +39,9 @@ describe('overlay components', () => {
     expect(journeyStore.progress).toBeCloseTo(0.42, 5);
   });
 
-  it('OpeningHint renders drag text before start and hides once started', async () => {
+  it('OpeningHint renders opening greeting and drag hint before start and hides once started', async () => {
     const { getByText, queryByText } = render(<OpeningHint />);
+    expect(getByText(/Chào em, Ti!/i)).toBeInTheDocument();
     expect(getByText(/Kéo sang trái để bắt đầu/i)).toBeInTheDocument();
 
     act(() => {
@@ -94,17 +95,17 @@ describe('overlay components', () => {
     expect(journeyStore.progress).toBeCloseTo(0.25, 5);
   });
 
-  it('DialogueBar is hidden at start and shows active Stage 1 text when progress advances', () => {
+  it('DialogueBar is hidden at start and shows active Part 1 text when progress advances', () => {
     const { queryByTestId, getByTestId } = render(<DialogueBar />);
     expect(queryByTestId('dialogue-bar')).not.toBeInTheDocument();
 
     act(() => {
-      journeyStore.progress = 0.09;
-      journeyStore.activeDialogueId = 'b-02';
+      journeyStore.progress = 0.05;
+      journeyStore.activeDialogueId = 'b-01';
       journeyStore.notify();
     });
 
     expect(getByTestId('dialogue-bar')).toBeInTheDocument();
-    expect(getByTestId('dialogue-bar').textContent).toContain('cánh đồng cỏ');
+    expect(getByTestId('dialogue-bar').textContent).toContain('khởi đầu nè');
   });
 });

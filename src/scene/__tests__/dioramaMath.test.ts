@@ -12,17 +12,17 @@ describe('2.5D diorama and weather math', () => {
   });
 
   it('crossfades the 5 storybook backdrops smoothly and sums weights to 1', () => {
-    const samples = [0, 0.15, 0.275, 0.38, 0.55, 0.68, 0.78, 0.95, 1];
+    const samples = [0, 0.08, 0.2, 0.285, 0.365, 0.44, 0.58, 0.78, 0.95, 1];
     for (const p of samples) {
       const weights = computeBackdropWeights(p);
       const sum = weights.reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 5);
     }
-    expect(computeBackdropWeights(0.1)[0]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.31)[1]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.52)[2]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.78)[3]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.95)[4]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.06)[0]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.2)[1]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.36)[2]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.58)[3]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.82)[4]).toBeCloseTo(1, 5);
   });
 
   it('keeps storm lightning gentle (<= 0.45) and silent outside storm stage', () => {

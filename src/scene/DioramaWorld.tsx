@@ -33,11 +33,11 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export function computeBackdropWeights(progress: number): [number, number, number, number, number] {
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
-  const t12 = smoothstep(0.18, 0.26, p); // meadow -> grand canyon (gentle wide blend)
-  const t23 = smoothstep(0.36, 0.44, p); // grand canyon -> open ocean
-  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.61 - 0.655)
-  const t34 = smoothstep(0.61, 0.655, p);
-  const t45 = smoothstep(0.85, 0.93, p); // extended flower meadow -> starry night
+  const t12 = smoothstep(0.115, 0.165, p); // Chặng 1 meadow -> Chặng 2A grand canyon
+  const t23 = smoothstep(0.245, 0.295, p); // Chặng 2A grand canyon -> Chặng 2B calm sea & storm
+  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.425 - 0.455)
+  const t34 = smoothstep(0.425, 0.455, p);
+  const t45 = smoothstep(0.65, 0.7, p); // Chặng 3 flower meadow -> Chặng 4 birthday & Chặng 5 starry night
 
   const w1 = 1 - t12;
   const w2 = t12 * (1 - t23);
@@ -719,73 +719,73 @@ export function DioramaWorld() {
     return { groundGrassTex: gTex, hillGrassTex: hTex };
   }, []);
 
-  // Stage 1 distant soft mountains (only in Stage 1, cleanly absent in Stage 3 ocean!)
+  // Stage 1 distant soft mountains (only in Chặng 1, cleanly absent in Chặng 2B ocean!)
   const stage1MountainsGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [-12, -0.5],
-      [-4, 1.4],
-      [3, 0.5],
-      [10, 2.2],
-      [17, 0.9],
-      [23, 1.9],
-      [30, -0.5],
+      [-10, -0.5],
+      [-2, 1.4],
+      [4, 0.5],
+      [9, 2.2],
+      [14, 0.9],
+      [19, 1.9],
+      [25, -0.5],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 1 rolling meadow hills (progress 0.00 - 0.24 => midLayer x ~ -14..38)
+  // Stage 1 rolling meadow hills (progress 0.00 - 0.14 => midLayer x ~ -12..26)
   const meadowHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [-14, -0.9],
+      [-12, -0.9],
       [-2, -0.2],
-      [9, -0.5],
-      [20, -0.15],
-      [30, -0.45],
-      [38, -0.95],
+      [6, -0.5],
+      [13, -0.15],
+      [20, -0.45],
+      [26, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 2 Grand Canyon layered sandstone walls (progress 0.24 - 0.42 => midLayer x ~ 33..62)
+  // Stage 2A Grand Canyon layered sandstone walls (progress 0.14 - 0.27 => midLayer x ~ 17..42)
   const canyonBackGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [32, -1.0],
-      [36, 1.4],
-      [41, 1.45],
-      [44, 0.55],
-      [48, 2.1],
-      [53, 2.05],
-      [56, 0.85],
-      [60, 1.55],
-      [64, -1.0],
+      [17, -1.0],
+      [21, 1.4],
+      [25, 1.45],
+      [28, 0.55],
+      [31, 2.1],
+      [35, 2.05],
+      [37, 0.85],
+      [40, 1.55],
+      [42, -1.0],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
   const canyonFrontGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [34, -1.0],
-      [39, 0.65],
-      [43, 0.6],
-      [47, -0.25],
-      [52, 0.95],
-      [56, 0.9],
-      [61, -0.15],
-      [64, -1.0],
+      [18, -1.0],
+      [22, 0.65],
+      [26, 0.6],
+      [29, -0.25],
+      [33, 0.95],
+      [37, 0.9],
+      [40, -0.15],
+      [42, -1.0],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 4b Extended lush flower meadow (progress 0.69 - 0.89 => midLayer x ~ 94..148)
+  // Stage 3 Extended lush flower meadow (progress 0.48 - 0.67 => midLayer x ~ 64..100)
   const flowerHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [92, -1.0],
-      [101, -0.1],
-      [110, -0.4],
-      [120, -0.05],
-      [130, -0.35],
-      [140, -0.1],
-      [152, -0.95],
+      [64, -1.0],
+      [70, -0.1],
+      [76, -0.4],
+      [82, -0.05],
+      [88, -0.35],
+      [94, -0.1],
+      [100, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
@@ -818,7 +818,7 @@ export function DioramaWorld() {
       farMountainsRef.current.position.x = computeParallaxX(p, 0.32);
     }
     if (stage1MountainsMatRef.current) {
-      const mFade = 1 - smoothstep(0.18, 0.25, p);
+      const mFade = 1 - smoothstep(0.11, 0.16, p);
       stage1MountainsMatRef.current.opacity = 0.78 * mFade;
       stage1MountainsMatRef.current.visible = mFade > 0.01;
     }
@@ -882,10 +882,10 @@ export function DioramaWorld() {
         <mesh geometry={meadowHillGeo} position={[0, 0, 0]}>
           <meshStandardMaterial map={hillGrassTex} color="#edf5e6" roughness={0.9} />
         </mesh>
-        <MeadowGrassPatch offsetX={-10} spanX={46} />
-        <Cottage position={[7.5, -0.68, 0.55]} scale={0.95} />
-        <Cottage position={[18.5, -0.45, 0.45]} scale={1.08} />
-        <Cottage position={[28.5, -0.62, 0.6]} scale={0.9} />
+        <MeadowGrassPatch offsetX={-10} spanX={34} />
+        <Cottage position={[4.5, -0.68, 0.55]} scale={0.95} />
+        <Cottage position={[11.5, -0.45, 0.45]} scale={1.08} />
+        <Cottage position={[18.0, -0.62, 0.6]} scale={0.9} />
 
         {/* Stage 2: Grand Canyon layered sandstone walls (no falling rocks) */}
         <mesh geometry={canyonBackGeo} position={[0, 0, -0.4]}>
@@ -895,14 +895,14 @@ export function DioramaWorld() {
           <meshStandardMaterial color="#9e6d50" roughness={0.94} />
         </mesh>
 
-        {/* Stage 3 has NO mountains — open ocean waves rendered in OceanWaves below */}
+        {/* Stage 2B Ocean Waves rendered below */}
 
-        {/* Stage 4b: Extended lush Pastel Flower Meadow (progress 0.69 - 0.89) */}
+        {/* Stage 3: Extended lush Pastel Flower Meadow (progress 0.48 - 0.67) */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
           <meshStandardMaterial map={hillGrassTex} color="#f5fae9" roughness={0.86} />
         </mesh>
-        <MeadowGrassPatch offsetX={94} spanX={54} />
-        <FlowerMeadowPatch offsetX={96} spanX={52} />
+        <MeadowGrassPatch offsetX={65} spanX={34} />
+        <FlowerMeadowPatch offsetX={66} spanX={33} />
       </group>
 
       {/* === STAGE 3 OPEN OCEAN WAVES (Calm -> Surging Storm Waves with Scroll, NO mountains) === */}
@@ -931,9 +931,9 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.58) & EXIT INTO LONG FLOWER MEADOW (0.68) === */}
-      <MountainCavePortal anchorProgress={0.58} isExit={false} />
-      <MountainCavePortal anchorProgress={0.68} isExit={true} />
+      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.40) & EXIT INTO FLOWER MEADOW (0.48) === */}
+      <MountainCavePortal anchorProgress={0.4} isExit={false} />
+      <MountainCavePortal anchorProgress={0.48} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (soft feathered gradient, no hard horizontal seam) === */}
       <mesh position={[0, 2.1, -0.35]}>

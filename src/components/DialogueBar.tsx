@@ -8,23 +8,27 @@ export function DialogueBar() {
     getDialogueAtProgress(journeyStore.progress)
   );
   const [endingOpen, setEndingOpen] = useState(journeyStore.endingTriggered);
+  const [birthdayOpen, setBirthdayOpen] = useState(journeyStore.birthdayCardOpen);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const sync = () => {
       setBeat(getDialogueAtProgress(journeyStore.progress));
       setEndingOpen(journeyStore.endingTriggered);
+      setBirthdayOpen(journeyStore.birthdayCardOpen);
     };
     sync();
     return journeyStore.subscribe(sync);
   }, []);
 
-  if (!beat || endingOpen) return null;
+  if (!beat || endingOpen || birthdayOpen) return null;
+
+  const isTransition = beat.variant === 'transition';
 
   return (
     <div
       data-testid="dialogue-bar"
-      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-center px-12 pt-[max(0.55rem,env(safe-area-inset-top))] md:px-16 md:pt-4"
+      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-center px-12 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-16 md:pt-4"
     >
       <div className="dialogue-glass max-w-2xl rounded-2xl px-4 py-1.5 text-center md:px-6 md:py-2.5">
         <AnimatePresence mode="wait">
@@ -34,7 +38,11 @@ export function DialogueBar() {
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
             transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="line-clamp-2 text-xs leading-relaxed text-[#2c332e] sm:text-sm md:text-[15px]"
+            className={`line-clamp-3 text-xs leading-relaxed sm:text-sm md:text-[15px] ${
+              isTransition
+                ? 'font-serif-story italic font-medium text-[#4d6355]'
+                : 'text-[#2c332e]'
+            }`}
           >
             {beat.text}
           </motion.p>

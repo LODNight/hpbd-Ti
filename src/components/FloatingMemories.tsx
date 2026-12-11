@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FilmStripIcon } from '@phosphor-icons/react';
 import { JOURNEY_STAGES, MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
 import { createMemoryPlaceholderSvg } from '../data/placeholderArt';
 import { computeMemoryTransform, journeyStore } from '../engine/journeyStore';
@@ -15,6 +16,8 @@ const IMG_ASPECT: Record<MemoryPhoto['aspect'], string> = {
   square: 'aspect-square',
 };
 
+const WINDOW_MOUNT_RADIUS = 0.055;
+
 function getAccentForStage(stageId: MemoryPhoto['stageId']): string {
   return JOURNEY_STAGES.find((s) => s.id === stageId)?.accentHex ?? '#73956f';
 }
@@ -24,10 +27,17 @@ export function FloatingMemories({
 }: {
   onSelectPhoto: (photo: MemoryPhoto) => void;
 }) {
-  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const downPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [bucket, setBucket] = useState<number>(() => Math.round(journeyStore.progress * 100));
+  const lastBucketRef = useRef<number>(Math.round(journeyStore.progress * 100));
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+
+  const visibleWindowPhotos = useMemo(() => {
+    const center = bucket / 100;
+    return MEMORY_PHOTOS.filter((p) => Math.abs(p.appearAt - center) <= WINDOW_MOUNT_RADIUS);
+  }, [bucket]);
 
   useEffect(() => {
     let rafId = 0;
@@ -38,21 +48,26 @@ export function FloatingMemories({
 
     const updateCards = (nowMs: number) => {
       const p = journeyStore.progress;
+      const nextBucket = Math.round(p * 100);
+      if (nextBucket !== lastBucketRef.current) {
+        lastBucketRef.current = nextBucket;
+        setBucket(nextBucket);
+      }
+
       const vw = window.innerWidth || 844;
       const vh = window.innerHeight || 390;
       const idleSec = journeyStore.isPaused || reduceMotion ? 0 : nowMs * 0.001;
 
-      for (let i = 0; i < MEMORY_PHOTOS.length; i++) {
-        const el = cardRefs.current[i];
+      for (let i = 0; i < visibleWindowPhotos.length; i++) {
+        const photo = visibleWindowPhotos[i];
+        const el = cardRefs.current.get(photo.id);
         if (!el) continue;
-        const photo = MEMORY_PHOTOS[i];
         const t = computeMemoryTransform(photo, p, vw, vh);
         if (!t.visible) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           el.style.visibility = 'hidden';
         } else {
-          // Idle gentle vertical float + slight tilt breathing
           const idleBob = idleSec === 0 ? 0 : Math.sin(idleSec * 1.35 + i * 0.9) * 3.2;
           const idleTilt = idleSec === 0 ? 0 : Math.cos(idleSec * 0.9 + i * 1.1) * 0.8;
           el.style.visibility = 'visible';
@@ -67,27 +82,33 @@ export function FloatingMemories({
 
     rafId = requestAnimationFrame(updateCards);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [visibleWindowPhotos]);
 
   return (
     <div
       aria-label="Kí ức dọc chuyến tàu"
       className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[74%] overflow-visible"
     >
-      {MEMORY_PHOTOS.map((photo, index) => {
+      {visibleWindowPhotos.map((photo) => {
         const isFocused = focusedId === photo.id;
+        const globalIdx = MEMORY_PHOTOS.findIndex((m) => m.id === photo.id);
         const fallbackSrc = createMemoryPlaceholderSvg(
-          index + 1,
+          globalIdx >= 0 ? globalIdx + 1 : 1,
           photo.title,
           getAccentForStage(photo.stageId)
         );
+        const isVideo = photo.mediaType === 'video' && !failedIds[photo.id];
         const resolvedSrc = failedIds[photo.id] ? fallbackSrc : photo.src;
 
         return (
           <button
             key={photo.id}
             ref={(el) => {
-              cardRefs.current[index] = el;
+              if (el) {
+                cardRefs.current.set(photo.id, el);
+              } else {
+                cardRefs.current.delete(photo.id);
+              }
             }}
             type="button"
             data-no-drag="true"
@@ -123,23 +144,41 @@ export function FloatingMemories({
                 : 'border-[#d9cfbe] hover:z-20 hover:border-[#5b7f67] hover:shadow-xl'
             }`}
           >
-            <div className="mb-1 flex items-center justify-between border-b border-[#e2d9c9] pb-0.5 text-[9px] uppercase tracking-[0.12em] text-[#6d746d]">
+            <div className="mb-1 flex items-center justify-between gap-1 border-b border-[#e2d9c9] pb-0.5 text-[9px] uppercase tracking-[0.1em] text-[#6d746d]">
               <span className="truncate">{photo.date}</span>
+              {photo.mediaType === 'video' && (
+                <FilmStripIcon size={11} weight="fill" className="shrink-0 text-[#5b7f67]" />
+              )}
             </div>
             <div
               className={`w-full overflow-hidden rounded-[2px] bg-[#ebe4d6] ${IMG_ASPECT[photo.aspect]}`}
             >
-              <img
-                src={resolvedSrc}
-                alt={photo.title}
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                onError={() => {
-                  setFailedIds((prev) => (prev[photo.id] ? prev : { ...prev, [photo.id]: true }));
-                }}
-                className="h-full w-full object-cover"
-              />
+              {isVideo ? (
+                <video
+                  src={photo.src}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onError={() => {
+                    setFailedIds((prev) => (prev[photo.id] ? prev : { ...prev, [photo.id]: true }));
+                  }}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={resolvedSrc}
+                  alt={photo.title}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  onError={() => {
+                    setFailedIds((prev) => (prev[photo.id] ? prev : { ...prev, [photo.id]: true }));
+                  }}
+                  className="h-full w-full object-cover"
+                />
+              )}
             </div>
             <p className="font-serif-story mt-1.5 truncate text-[11px] font-medium text-[#2c332e] md:text-xs">
               {photo.title}

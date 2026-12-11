@@ -45,9 +45,9 @@ export function MemoryLightbox({
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      journeyStore.isLocked = false;
+      journeyStore.isLocked = journeyStore.birthdayCardOpen || journeyStore.endingTriggered;
       journeyStore.isPhotoOpen = false;
-      journeyStore.isPaused = false;
+      journeyStore.isPaused = journeyStore.birthdayCardOpen || journeyStore.endingTriggered;
       journeyStore.notify();
     };
   }, [photo, onClose, onNavigate, hasPrev, hasNext]);
@@ -62,6 +62,7 @@ export function MemoryLightbox({
     photo.title,
     accentHex
   );
+  const isVideo = photo.mediaType === 'video' && !imgFailed;
   const displaySrc = imgFailed ? fallbackSrc : photo.src;
 
   return (
@@ -87,19 +88,31 @@ export function MemoryLightbox({
           <XIcon size={16} weight="regular" />
         </button>
 
-        {/* Left: Large Photo with graceful SVG fallback */}
+        {/* Left: Large Photo or Video with graceful SVG fallback */}
         <div className="col-span-7 overflow-hidden rounded-sm bg-[#ebe4d6]">
-          <img
-            src={displaySrc}
-            alt={photo.title}
-            onError={() => setImgFailed(true)}
-            className="max-h-[68dvh] w-full object-cover"
-          />
+          {isVideo ? (
+            <video
+              src={photo.src}
+              controls
+              autoPlay
+              loop
+              playsInline
+              onError={() => setImgFailed(true)}
+              className="max-h-[68dvh] w-full bg-black/10 object-contain"
+            />
+          ) : (
+            <img
+              src={displaySrc}
+              alt={photo.title}
+              onError={() => setImgFailed(true)}
+              className="max-h-[68dvh] w-full object-cover"
+            />
+          )}
         </div>
 
         {/* Right: Newspaper-style Date, Title, Caption & Prev/Next controls */}
         <div className="col-span-5 flex flex-col justify-center pr-2">
-          <span className="text-[11px] uppercase tracking-[0.16em] text-[#5c7565]">
+          <span className="text-[11px] uppercase tracking-[0.14em] text-[#5c7565]">
             {photo.date}
           </span>
           <h2 className="font-serif-story mt-1.5 text-lg font-medium leading-snug text-[#2c332e] md:text-xl">

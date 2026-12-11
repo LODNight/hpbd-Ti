@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { JOURNEY_STAGES, DIALOGUE_BEATS, MEMORY_PHOTOS, ENDING_WISH } from '../journey';
+import {
+  BIRTHDAY_WISH,
+  DIALOGUE_BEATS,
+  ENDING_WISH,
+  JOURNEY_STAGES,
+  MEMORY_PHOTOS,
+  OPENING_GREETING,
+} from '../journey';
 import { createMemoryPlaceholderSvg } from '../placeholderArt';
 import { validateJourneyConfig } from '../validateJourney';
 
 describe('journey data contract', () => {
-  it('covers progress [0, 1] contiguously across station-start, 5 stages, and station-end', () => {
+  it('covers progress [0, 1] contiguously across all 9 narrative segments', () => {
     expect(JOURNEY_STAGES.map((s) => s.id)).toEqual([
       'station-start',
       'meadow',
@@ -12,6 +19,8 @@ describe('journey data contract', () => {
       'storm',
       'tunnel',
       'flowers',
+      'birthday',
+      'special',
       'station-end',
     ]);
     expect(JOURNEY_STAGES[0].start).toBe(0);
@@ -21,12 +30,22 @@ describe('journey data contract', () => {
     }
   });
 
-  it('provides at least 3 placeholder memories per middle stage with organic tilt in [-12, 10]', () => {
-    const middleStages = ['meadow', 'mountains', 'storm', 'tunnel', 'flowers'] as const;
-    for (const stageId of middleStages) {
-      const photos = MEMORY_PHOTOS.filter((p) => p.stageId === stageId);
-      expect(photos.length).toBeGreaterThanOrEqual(3);
-      for (const p of photos) {
+  it('includes all 132 real media items distributed by chapter with organic tilt and laneY', () => {
+    expect(MEMORY_PHOTOS).toHaveLength(132);
+    const expectedCounts = {
+      meadow: 16,
+      mountains: 16,
+      storm: 16,
+      tunnel: 10,
+      flowers: 27,
+      birthday: 18,
+      special: 29,
+    } as const;
+
+    for (const [stageId, expectedCount] of Object.entries(expectedCounts)) {
+      const items = MEMORY_PHOTOS.filter((p) => p.stageId === stageId);
+      expect(items).toHaveLength(expectedCount);
+      for (const p of items) {
         expect(p.tiltDeg).toBeGreaterThanOrEqual(-12);
         expect(p.tiltDeg).toBeLessThanOrEqual(10);
         expect(p.laneY).toBeGreaterThanOrEqual(0.08);
@@ -35,12 +54,17 @@ describe('journey data contract', () => {
     }
   });
 
-  it('has dialogue beats ordered by progress and a non-empty short ending wish', () => {
-    expect(DIALOGUE_BEATS.length).toBeGreaterThanOrEqual(10);
+  it('contains verbatim opening greeting, dialogue beats in order, birthday wish, and handwritten letter', () => {
+    expect(OPENING_GREETING.lines).toHaveLength(5);
+    expect(BIRTHDAY_WISH.lines).toHaveLength(5);
+    expect(ENDING_WISH.preTimestampLines).toHaveLength(3);
+    expect(ENDING_WISH.lines).toHaveLength(12);
+    expect(ENDING_WISH.timestamp).toBe('12/12 — 03:20');
+
+    expect(DIALOGUE_BEATS.length).toBe(24);
     for (let i = 1; i < DIALOGUE_BEATS.length; i++) {
       expect(DIALOGUE_BEATS[i].at).toBeGreaterThan(DIALOGUE_BEATS[i - 1].at);
     }
-    expect(ENDING_WISH.lines.length).toBeGreaterThanOrEqual(3);
   });
 
   it('generates valid SVG data URIs for placeholder memory frames', () => {

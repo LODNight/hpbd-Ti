@@ -30,7 +30,10 @@ export function useJourneyScroll(
     const nextTarget = getAdjacentMilestoneProgress(journeyStore.targetProgress, dir);
     journeyStore.targetProgress = nextTarget;
     journeyStore.direction = dir;
-    if (nextTarget < 0.9) {
+    if (nextTarget < 0.73) {
+      journeyStore.birthdayCardDismissed = false;
+    }
+    if (nextTarget < 0.94) {
       journeyStore.endingDismissed = false;
     }
     journeyStore.notify();
@@ -101,15 +104,18 @@ export function useJourneyScroll(
       if (Math.abs(dx) < 0.25) return;
 
       const width = Math.max(el.clientWidth || window.innerWidth || 800, 320);
-      // Slow leisurely journey: 48 screen-widths of horizontal drag with soft milestone resistance
-      const rawDelta = dx / (width * 48);
+      // Leisurely full journey across 132 memories: ~72 screen-widths of horizontal drag
+      const rawDelta = dx / (width * 72);
       const dampedDelta = applyMilestoneResistance(journeyStore.progress, rawDelta);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + dampedDelta);
       journeyStore.direction = dx > 0 ? 1 : -1;
-      if (journeyStore.targetProgress > 0.004) {
+      if (journeyStore.targetProgress > 0.002) {
         markStarted();
       }
-      if (journeyStore.targetProgress < 0.9) {
+      if (journeyStore.targetProgress < 0.73) {
+        journeyStore.birthdayCardDismissed = false;
+      }
+      if (journeyStore.targetProgress < 0.94) {
         journeyStore.endingDismissed = false;
       }
     };
@@ -128,15 +134,18 @@ export function useJourneyScroll(
       if (journeyStore.isLocked) return;
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      const deltaProgress = applyMilestoneResistance(journeyStore.progress, rawDelta * 0.0000318);
+      const deltaProgress = applyMilestoneResistance(journeyStore.progress, rawDelta * 0.000021);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
       if (rawDelta !== 0) {
         journeyStore.direction = rawDelta > 0 ? 1 : -1;
       }
-      if (journeyStore.targetProgress > 0.004) {
+      if (journeyStore.targetProgress > 0.002) {
         markStarted();
       }
-      if (journeyStore.targetProgress < 0.9) {
+      if (journeyStore.targetProgress < 0.73) {
+        journeyStore.birthdayCardDismissed = false;
+      }
+      if (journeyStore.targetProgress < 0.94) {
         journeyStore.endingDismissed = false;
       }
     };
@@ -172,7 +181,21 @@ export function useJourneyScroll(
 
       let shouldNotify = false;
 
-      // Advance independent Ending Timeline at Stage 5
+      // Open Birthday Station wish once when arriving near 0.785
+      if (
+        journeyStore.progress >= 0.778 &&
+        journeyStore.progress <= 0.805 &&
+        Math.abs(journeyStore.velocity) < 0.0025 &&
+        !journeyStore.birthdayCardDismissed &&
+        !journeyStore.birthdayCardOpen
+      ) {
+        journeyStore.birthdayCardOpen = true;
+        journeyStore.isLocked = true;
+        journeyStore.isPaused = true;
+        shouldNotify = true;
+      }
+
+      // Advance independent Ending Timeline at Final Station corner
       const prevPhase = journeyStore.endingPhase;
       const prevTriggered = journeyStore.endingTriggered;
       const nextEnding = advanceEndingTimeline(
