@@ -1,9 +1,68 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AUDIO_CONFIG } from '../data/journey';
+import {
+  AUDIO_CONFIG,
+  CHAPTER_STATIONS,
+  type ChapterMusicProfile,
+  type StationCueStyle,
+} from '../data/journey';
 import { journeyStore } from './journeyStore';
 import { computeAudioMix, computeChugRhythm, type AudioMix } from './audioMix';
 
 export { computeAudioMix, computeChugRhythm, type AudioMix };
+
+const PROFILE_CHORDS: Record<ChapterMusicProfile, number[][]> = {
+  meadow: [
+    [130.81, 196.0, 246.94, 329.63], // Cmaj7
+    [110.0, 164.81, 220.0, 261.63], // Am7
+    [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    [196.0, 246.94, 293.66, 329.63], // G6
+  ],
+  hardship: [
+    [110.0, 164.81, 220.0, 246.94], // Am9
+    [174.61, 207.65, 261.63, 329.63], // Fmaj7 low feel
+    [146.83, 174.61, 220.0, 329.63], // Dm9
+    [164.81, 220.0, 246.94, 329.63], // Em/Esus
+  ],
+  happiness: [
+    [196.0, 246.94, 293.66, 369.99], // Gmaj7
+    [164.81, 196.0, 246.94, 293.66], // Em7
+    [130.81, 164.81, 196.0, 246.94], // Cmaj7
+    [146.83, 220.0, 246.94, 293.66], // D6
+  ],
+  birthday: [
+    [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    [146.83, 174.61, 220.0, 261.63], // Dm7
+    [116.54, 174.61, 220.0, 293.66], // Bbmaj7
+    [130.81, 164.81, 196.0, 220.0], // C6
+  ],
+  special: [
+    [155.56, 196.0, 233.08, 293.66], // Ebmaj7
+    [130.81, 155.56, 196.0, 293.66], // Cm9
+    [207.65, 261.63, 311.13, 392.0], // Abmaj7
+    [233.08, 293.66, 349.23, 392.0], // Bb6
+  ],
+  'final-letter': [
+    [155.56, 233.08, 293.66], // Sparse Ebmaj7
+    [130.81, 196.0, 233.08], // Sparse Cm7
+  ],
+};
+
+const PROFILE_MELODIES: Record<ChapterMusicProfile, number[]> = {
+  meadow: [523.25, 659.25, 587.33, 493.88, 440.0, 523.25, 493.88, 392.0],
+  hardship: [329.63, 392.0, 440.0, 392.0, 349.23, 329.63, 293.66, 329.63],
+  happiness: [587.33, 739.99, 783.99, 659.25, 587.33, 659.25, 783.99, 880.0],
+  birthday: [523.25, 587.33, 698.46, 659.25, 587.33, 523.25, 440.0, 587.33],
+  special: [466.16, 587.33, 622.25, 523.25, 466.16, 392.0, 466.16, 587.33],
+  'final-letter': [466.16, 392.0, 466.16, 349.23],
+};
+
+const CUE_FREQS: Record<StationCueStyle, [number, number]> = {
+  soft: [523.25, 659.25],
+  deep: [392.0, 493.88],
+  bright: [587.33, 783.99],
+  warm: [523.25, 783.99],
+  intimate: [466.16, 587.33],
+};
 
 function createNoiseBuffer(ctx: AudioContext, seconds = 2, brown = true): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * seconds);
@@ -24,11 +83,15 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 2, brown = true): AudioB
 
 export function useJourneyAudio(): {
   isMuted: boolean;
+  volume: number;
   toggleMute: () => void;
+  setVolume: (volume: number) => void;
   unlockAudio: () => void;
 } {
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolumeState] = useState(journeyStore.masterVolume);
   const isMutedRef = useRef(false);
+  const volumeRef = useRef(journeyStore.masterVolume);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const musicBusRef = useRef<GainNode | null>(null);
@@ -36,7 +99,7 @@ export function useJourneyAudio(): {
   const musicGainRef = useRef<GainNode | null>(null);
   const filterRef = useRef<BiquadFilterNode | null>(null);
 
-  // Layered ambient nodes
+  // Layered ambient nodes (single persistent chain per layer)
   const rainGainRef = useRef<GainNode | null>(null);
   const windGainRef = useRef<GainNode | null>(null);
   const windFilterRef = useRef<BiquadFilterNode | null>(null);
@@ -44,11 +107,14 @@ export function useJourneyAudio(): {
   const oceanLfoRef = useRef<OscillatorNode | null>(null);
   const tunnelGainRef = useRef<GainNode | null>(null);
   const cricketGainRef = useRef<GainNode | null>(null);
+  const stationAmbienceGainRef = useRef<GainNode | null>(null);
+  const brownBufRef = useRef<AudioBuffer | null>(null);
 
   const timersRef = useRef<number[]>([]);
   const startedRef = useRef(false);
   const unmountedRef = useRef(false);
   const cardChimePlayedRef = useRef(false);
+  const lastPlayedCueSeqRef = useRef(0);
   const chugAccumulatorRef = useRef(0);
 
   /**
@@ -79,6 +145,106 @@ export function useJourneyAudio(): {
   );
 
   /**
+   * Tiếng phanh hơi dịu êm phát đúng 1 lần khi tàu tiến vào bến ga.
+   */
+  const playTrainBrake = useCallback(
+    (ctx: AudioContext, dest: AudioNode, noiseBuf: AudioBuffer) => {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520, now);
+      bp.frequency.exponentialRampToValueAtTime(210, now + 0.85);
+      bp.Q.value = 1.4;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(dest);
+      src.start(now);
+      src.stop(now + 0.95);
+    },
+    []
+  );
+
+  /**
+   * Tiếng chuông nhỏ dịu êm báo tàu tới bến ga.
+   */
+  const playStationArrivalBell = useCallback(
+    (ctx: AudioContext, dest: AudioNode, cueStyle: StationCueStyle, delaySec = 0.28) => {
+      const pair = CUE_FREQS[cueStyle];
+      pair.forEach((freq, i) => {
+        const t0 = ctx.currentTime + delaySec + i * 0.22;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.042, t0 + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.45);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t0);
+        osc.stop(t0 + 1.5);
+      });
+    },
+    []
+  );
+
+  /**
+   * Tín hiệu cửa đóng & tiếng còi hơi ấm khi tàu chuẩn bị rời ga sang chặng tiếp theo.
+   */
+  const playDepartureCue = useCallback(
+    (
+      ctx: AudioContext,
+      ambientDest: AudioNode,
+      musicDest: AudioNode,
+      cueStyle: StationCueStyle,
+      isFinalTransition: boolean
+    ) => {
+      const now = ctx.currentTime;
+      // Soft carriage door latch
+      const latchOsc = ctx.createOscillator();
+      const latchGain = ctx.createGain();
+      latchOsc.type = 'triangle';
+      latchOsc.frequency.setValueAtTime(92, now);
+      latchOsc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      latchGain.gain.setValueAtTime(0.0001, now);
+      latchGain.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
+      latchGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      latchOsc.connect(latchGain);
+      latchGain.connect(ambientDest);
+      latchOsc.start(now);
+      latchOsc.stop(now + 0.18);
+
+      // Keep final transition into quiet handwritten letter corner silent of loud whistle
+      if (isFinalTransition) return;
+
+      const base = CUE_FREQS[cueStyle][0] * 0.75;
+      const t0 = now + 0.18;
+      [base, base * 1.498].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.032 : 0.016, t0 + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.95);
+        osc.connect(g);
+        g.connect(musicDest);
+        osc.start(t0);
+        osc.stop(t0 + 1.0);
+      });
+    },
+    []
+  );
+
+  /**
    * Tiếng chim hót rất nhẹ ở đồng cỏ & thảo nguyên hoa.
    */
   const playSoftBirdChirp = useCallback((ctx: AudioContext, dest: AudioNode, gainVal: number) => {
@@ -91,7 +257,10 @@ export function useJourneyAudio(): {
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(base, start);
-      osc.frequency.exponentialRampToValueAtTime(base * (1.28 + Math.random() * 0.12), start + 0.06);
+      osc.frequency.exponentialRampToValueAtTime(
+        base * (1.28 + Math.random() * 0.12),
+        start + 0.06
+      );
       osc.frequency.exponentialRampToValueAtTime(base * 0.94, start + 0.11);
 
       g.gain.setValueAtTime(0.0001, start);
@@ -106,7 +275,7 @@ export function useJourneyAudio(): {
   }, []);
 
   /**
-   * Tiếng sấm rền xa trầm ấm trong Chặng 3 (không giật mình).
+   * Tiếng sấm rền xa trầm ấm trong Chặng 2B (không giật mình).
    */
   const playDistantThunder = useCallback(
     (ctx: AudioContext, dest: AudioNode, noiseBuf: AudioBuffer) => {
@@ -133,61 +302,58 @@ export function useJourneyAudio(): {
   );
 
   /**
-   * Hợp âm chuông pha lê dịu nhẹ khi cửa toa tàu mở & tờ thiệp bay ra ở Chặng 5.
+   * Hợp âm pha lê rất nhỏ khi mở lá thư cuối cùng.
    */
   const playCardRevealChime = useCallback((ctx: AudioContext, dest: AudioNode) => {
     const now = ctx.currentTime;
-    const chord = [523.25, 659.25, 783.99, 987.77]; // Cmaj7
+    const chord = [466.16, 587.33, 698.46]; // Soft Ebmaj9 voicing
     chord.forEach((freq, i) => {
-      const t0 = now + i * 0.11;
+      const t0 = now + i * 0.14;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, t0);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.075, t0 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+      g.gain.exponentialRampToValueAtTime(0.032, t0 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.2);
       osc.connect(g);
       g.connect(dest);
       osc.start(t0);
-      osc.stop(t0 + 2.5);
+      osc.stop(t0 + 2.3);
     });
   }, []);
 
   /**
-   * Giai điệu hộp nhạc + đệm pad ấm áp (tự phát khi chưa có `public/audio/bgm.mp3`).
+   * Nhạc nền thích ứng theo chặng (piano ấm, acoustic nhẹ, strings trầm hoặc hộp nhạc)
+   * và đoạn nhạc tĩnh dịu khi tàu dừng ở bến ga.
    */
   const startWarmStorybookSynth = useCallback((ctx: AudioContext, dest: AudioNode) => {
-    // Progression: Cmaj7 -> Am7 -> Fmaj7 -> G6 (nhẹ nhàng, ấm áp kiểu Ghibli)
-    const chords: number[][] = [
-      [130.81, 196.0, 246.94, 329.63],
-      [110.0, 164.81, 220.0, 261.63],
-      [174.61, 220.0, 261.63, 329.63],
-      [196.0, 246.94, 293.66, 329.63],
-    ];
-    const melody = [
-      523.25, 659.25, 587.33, 493.88,
-      440.0, 523.25, 493.88, 392.0,
-      349.23, 440.0, 523.25, 587.33,
-      493.88, 392.0, 440.0, 523.25,
-    ];
     let step = 0;
 
     const playBeat = () => {
       if (unmountedRef.current || ctx.state !== 'running') return;
       const now = ctx.currentTime;
-      const mix = computeAudioMix(journeyStore.progress);
+      const mix = computeAudioMix(
+        journeyStore.progress,
+        journeyStore.stationPhase,
+        journeyStore.activeStationId,
+        journeyStore.endingTriggered
+      );
+      const profile = mix.chapterMusicProfile;
+      const chords = PROFILE_CHORDS[profile];
+      const melody = PROFILE_MELODIES[profile];
 
-      // Soft warm pad chord every 4 steps
+      // Soft warm pad / strings chord every 4 steps (sustained calmly during station idle)
       if (step % 4 === 0) {
         const chord = chords[Math.floor(step / 4) % chords.length];
+        const padPeak = profile === 'final-letter' ? 0.012 : mix.isStationIdle ? 0.018 : 0.022;
         for (const freq of chord) {
           const osc = ctx.createOscillator();
           const env = ctx.createGain();
-          osc.type = 'triangle';
+          osc.type = profile === 'hardship' || profile === 'special' ? 'sine' : 'triangle';
           osc.frequency.setValueAtTime(freq, now);
           env.gain.setValueAtTime(0.0001, now);
-          env.gain.linearRampToValueAtTime(0.022, now + 0.9);
+          env.gain.linearRampToValueAtTime(padPeak, now + 0.9);
           env.gain.exponentialRampToValueAtTime(0.0001, now + 4.1);
           osc.connect(env);
           env.connect(dest);
@@ -196,8 +362,15 @@ export function useJourneyAudio(): {
         }
       }
 
-      // Delicate music-box melody note (density thins gracefully inside tunnel/storm/night)
-      if (mix.melodyDensity > 0.25 && (step % 2 === 0 || mix.melodyDensity > 0.6)) {
+      // Chapter-colored piano / music-box note (sparingly whispered at station idle & final letter)
+      const playThisStep =
+        profile === 'final-letter'
+          ? step % 4 === 2
+          : mix.isStationIdle
+            ? step % 2 === 0 && mix.melodyDensity > 0.18
+            : mix.melodyDensity > 0.2 && (step % 2 === 0 || mix.melodyDensity > 0.6);
+
+      if (playThisStep) {
         const noteFreq = melody[step % melody.length];
         const osc = ctx.createOscillator();
         const overtone = ctx.createOscillator();
@@ -208,10 +381,14 @@ export function useJourneyAudio(): {
         overtone.frequency.setValueAtTime(noteFreq * 2, now);
 
         const overtoneGain = ctx.createGain();
-        overtoneGain.gain.value = 0.14;
+        overtoneGain.gain.value = profile === 'birthday' ? 0.22 : profile === 'meadow' ? 0.14 : 0.09;
 
+        const baseNoteAmp = profile === 'final-letter' ? 0.024 : mix.isStationIdle ? 0.042 : 0.062;
         env.gain.setValueAtTime(0.0001, now);
-        env.gain.exponentialRampToValueAtTime(0.065 * (0.4 + mix.melodyDensity * 0.6), now + 0.035);
+        env.gain.exponentialRampToValueAtTime(
+          baseNoteAmp * (0.4 + mix.melodyDensity * 0.6),
+          now + 0.035
+        );
         env.gain.exponentialRampToValueAtTime(0.0001, now + 1.85);
 
         osc.connect(env);
@@ -258,7 +435,7 @@ export function useJourneyAudio(): {
       }
 
       const master = ctx.createGain();
-      master.gain.value = isMutedRef.current ? 0 : 1;
+      master.gain.value = isMutedRef.current ? 0 : volumeRef.current;
       master.connect(ctx.destination);
       masterGainRef.current = master;
 
@@ -284,9 +461,10 @@ export function useJourneyAudio(): {
       musicGainRef.current = musicGain;
 
       const brownBuf = createNoiseBuffer(ctx, 2.5, true);
+      brownBufRef.current = brownBuf;
       const whiteBuf = createNoiseBuffer(ctx, 2.0, false);
 
-      // === Layer: Rain (Stage 3) ===
+      // === Layer: Rain (Part 2B Storm) ===
       const rainSrc = ctx.createBufferSource();
       rainSrc.buffer = whiteBuf;
       rainSrc.loop = true;
@@ -319,7 +497,7 @@ export function useJourneyAudio(): {
       windGain.connect(ambientBus);
       windSrc.start();
 
-      // === Layer: Ocean Swell Waves (Stage 3, modulated by slow LFO) ===
+      // === Layer: Ocean Swell Waves ===
       const oceanSrc = ctx.createBufferSource();
       oceanSrc.buffer = brownBuf;
       oceanSrc.loop = true;
@@ -346,7 +524,7 @@ export function useJourneyAudio(): {
       oceanGain.connect(ambientBus);
       oceanSrc.start();
 
-      // === Layer: Tunnel Resonant Hum (Stage 4a) ===
+      // === Layer: Tunnel Resonant Hum ===
       const tunnelSrc = ctx.createBufferSource();
       tunnelSrc.buffer = brownBuf;
       tunnelSrc.loop = true;
@@ -362,7 +540,23 @@ export function useJourneyAudio(): {
       tunnelGain.connect(ambientBus);
       tunnelSrc.start();
 
-      // === Layer: Night Station Crickets (Stage 5) ===
+      // === Layer: Station Platform Calm Ambience ===
+      const stationSrc = ctx.createBufferSource();
+      stationSrc.buffer = brownBuf;
+      stationSrc.loop = true;
+      const stationFilter = ctx.createBiquadFilter();
+      stationFilter.type = 'bandpass';
+      stationFilter.frequency.value = 210;
+      stationFilter.Q.value = 0.8;
+      const stationAmbienceGain = ctx.createGain();
+      stationAmbienceGain.gain.value = 0;
+      stationAmbienceGainRef.current = stationAmbienceGain;
+      stationSrc.connect(stationFilter);
+      stationFilter.connect(stationAmbienceGain);
+      stationAmbienceGain.connect(ambientBus);
+      stationSrc.start();
+
+      // === Layer: Night Station Crickets / Insects ===
       const cricketOsc = ctx.createOscillator();
       cricketOsc.type = 'sine';
       cricketOsc.frequency.value = 4150;
@@ -384,10 +578,15 @@ export function useJourneyAudio(): {
       cricketOsc.start();
       cricketPulse.start();
 
-      // === Periodic Organic Accents: Birds (Stages 1 & 4b) + Distant Thunder (Stage 3) ===
+      // === Periodic Organic Accents: Birds + Distant Thunder ===
       const birdTimer = window.setInterval(() => {
         if (unmountedRef.current || ctx.state !== 'running') return;
-        const mix = computeAudioMix(journeyStore.progress);
+        const mix = computeAudioMix(
+          journeyStore.progress,
+          journeyStore.stationPhase,
+          journeyStore.activeStationId,
+          journeyStore.endingTriggered
+        );
         if (mix.birdGain > 0.08 && Math.random() < 0.65) {
           playSoftBirdChirp(ctx, ambientBus, mix.birdGain);
         }
@@ -396,14 +595,19 @@ export function useJourneyAudio(): {
 
       const thunderTimer = window.setInterval(() => {
         if (unmountedRef.current || ctx.state !== 'running') return;
-        const mix = computeAudioMix(journeyStore.progress);
+        const mix = computeAudioMix(
+          journeyStore.progress,
+          journeyStore.stationPhase,
+          journeyStore.activeStationId,
+          journeyStore.endingTriggered
+        );
         if (mix.thunderEnabled && Math.random() < 0.55) {
           playDistantThunder(ctx, ambientBus, brownBuf);
         }
       }, 4600);
       timersRef.current.push(thunderTimer);
 
-      // Try loading user's custom BGM MP3; fall back cleanly to warm storybook synth if absent
+      // Try loading user's custom BGM MP3; fall back cleanly to chapter-adaptive warm synth
       fetch(AUDIO_CONFIG.bgmSrc)
         .then((res) => {
           const ct = res.headers.get('content-type') || '';
@@ -436,13 +640,38 @@ export function useJourneyAudio(): {
       const next = !prev;
       isMutedRef.current = next;
       if (masterGainRef.current && ctxRef.current) {
-        masterGainRef.current.gain.setTargetAtTime(next ? 0 : 1, ctxRef.current.currentTime, 0.08);
+        masterGainRef.current.gain.setTargetAtTime(
+          next ? 0 : volumeRef.current,
+          ctxRef.current.currentTime,
+          0.08
+        );
       }
       return next;
     });
   }, []);
 
-  // Continuously adapt all 7 audio layers + train wheel rhythm + Stage 5 card chime to journey state
+  const setVolume = useCallback((nextVolume: number) => {
+    const clamped = Number.isFinite(nextVolume) ? Math.min(1, Math.max(0, nextVolume)) : 1;
+    volumeRef.current = clamped;
+    setVolumeState(clamped);
+    journeyStore.setMasterVolume(clamped);
+    if (clamped > 0 && isMutedRef.current) {
+      isMutedRef.current = false;
+      setIsMuted(false);
+    } else if (clamped === 0 && !isMutedRef.current) {
+      isMutedRef.current = true;
+      setIsMuted(true);
+    }
+    if (masterGainRef.current && ctxRef.current) {
+      masterGainRef.current.gain.setTargetAtTime(
+        isMutedRef.current ? 0 : clamped,
+        ctxRef.current.currentTime,
+        0.08
+      );
+    }
+  }, []);
+
+  // Adapt continuous layers + wheel chug + strictly one-shot station arrival/departure cues
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -452,10 +681,19 @@ export function useJourneyAudio(): {
       const dt = Math.min((nowMs - lastTime) / 1000, 0.05);
       lastTime = nowMs;
 
+      if (journeyStore.cueSeq === 0 && journeyStore.progress < 0.02) {
+        lastPlayedCueSeqRef.current = 0;
+      }
+
       const ctx = ctxRef.current;
       if (ctx && ctx.state === 'running') {
         const p = journeyStore.progress;
-        const mix = computeAudioMix(p);
+        const mix = computeAudioMix(
+          p,
+          journeyStore.stationPhase,
+          journeyStore.activeStationId,
+          journeyStore.endingTriggered
+        );
         const now = ctx.currentTime;
 
         musicGainRef.current?.gain.setTargetAtTime(mix.musicGain, now, 0.18);
@@ -467,10 +705,37 @@ export function useJourneyAudio(): {
         oceanLfoRef.current?.frequency.setTargetAtTime(mix.oceanSwellHz, now, 0.3);
         tunnelGainRef.current?.gain.setTargetAtTime(mix.tunnelGain, now, 0.2);
         cricketGainRef.current?.gain.setTargetAtTime(mix.cricketGain * 0.028, now, 0.35);
+        stationAmbienceGainRef.current?.gain.setTargetAtTime(
+          mix.stationAmbienceGain,
+          now,
+          0.25
+        );
 
-        // Velocity-driven gentle railway "chug-chug" rhythm (silenced once train settles at Stage 5)
+        // One-shot station arrival / departure sound cues (never replayed unless cueSeq advances)
+        const cue = journeyStore.lastStationCue;
+        if (cue && cue.seq !== lastPlayedCueSeqRef.current) {
+          lastPlayedCueSeqRef.current = cue.seq;
+          const station = CHAPTER_STATIONS.find((s) => s.id === cue.stationId);
+          if (station && ambientBusRef.current && musicBusRef.current) {
+            if (cue.kind === 'arrive' && brownBufRef.current) {
+              playTrainBrake(ctx, ambientBusRef.current, brownBufRef.current);
+              playStationArrivalBell(ctx, musicBusRef.current, station.cueStyle, 0.28);
+            } else if (cue.kind === 'depart') {
+              playDepartureCue(
+                ctx,
+                ambientBusRef.current,
+                musicBusRef.current,
+                station.cueStyle,
+                Boolean(station.leadsToFinalLetter)
+              );
+            }
+          }
+        }
+
+        // Velocity-driven railway chug (silenced when idle at any station or at final stop)
         const trainSettled =
-          journeyStore.endingPhase !== 'idle' && journeyStore.endingPhase !== 'decelerating';
+          journeyStore.stationPhase === 'idle' ||
+          (journeyStore.endingPhase !== 'idle' && journeyStore.endingPhase !== 'decelerating');
         const chug = trainSettled
           ? { beatsPerSecond: 0, gain: 0 }
           : computeChugRhythm(journeyStore.velocity);
@@ -483,12 +748,11 @@ export function useJourneyAudio(): {
           }
         }
 
-        // Soften ambient bus slightly during Ending Timeline so the wish moment feels calm
         if (ambientBusRef.current) {
-          ambientBusRef.current.gain.setTargetAtTime(trainSettled ? 0.45 : 1, now, 0.35);
+          const softFactor = journeyStore.endingPhase !== 'idle' ? 0.45 : mix.isStationIdle ? 0.72 : 1;
+          ambientBusRef.current.gain.setTargetAtTime(softFactor, now, 0.35);
         }
 
-        // Play warm crystal chime once when the Stage 5 birthday card flies out
         if (journeyStore.endingTriggered && !cardChimePlayedRef.current && musicBusRef.current) {
           cardChimePlayedRef.current = true;
           playCardRevealChime(ctx, musicBusRef.current);
@@ -511,8 +775,7 @@ export function useJourneyAudio(): {
           void ctx.suspend().catch(() => {});
         }
       } else {
-        journeyStore.isPaused =
-          journeyStore.isPhotoOpen || journeyStore.endingTriggered || journeyStore.birthdayCardOpen;
+        journeyStore.isPaused = journeyStore.isPhotoOpen || journeyStore.endingTriggered;
         if (ctx && ctx.state === 'suspended' && !isMutedRef.current) {
           void ctx.resume().catch(() => {});
         }
@@ -533,7 +796,13 @@ export function useJourneyAudio(): {
         void ctxRef.current.close().catch(() => {});
       }
     };
-  }, [playCardRevealChime, playChugTick]);
+  }, [
+    playCardRevealChime,
+    playChugTick,
+    playDepartureCue,
+    playStationArrivalBell,
+    playTrainBrake,
+  ]);
 
-  return { isMuted, toggleMute, unlockAudio };
+  return { isMuted, volume, toggleMute, setVolume, unlockAudio };
 }

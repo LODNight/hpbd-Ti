@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   BIRTHDAY_WISH,
+  CHAPTER_STATIONS,
   DIALOGUE_BEATS,
   ENDING_WISH,
   JOURNEY_STAGES,
@@ -65,6 +66,20 @@ describe('journey data contract', () => {
     for (let i = 1; i < DIALOGUE_BEATS.length; i++) {
       expect(DIALOGUE_BEATS[i].at).toBeGreaterThan(DIALOGUE_BEATS[i - 1].at);
     }
+
+    expect(CHAPTER_STATIONS).toHaveLength(5);
+    const stageIds = new Set(JOURNEY_STAGES.map((s) => s.id));
+    for (let i = 0; i < CHAPTER_STATIONS.length; i++) {
+      const s = CHAPTER_STATIONS[i];
+      expect(stageIds.has(s.chapterId)).toBe(true);
+      expect(stageIds.has(s.nextChapterId)).toBe(true);
+      expect(s.departureTargetProgress).toBeGreaterThan(s.anchorProgress);
+      if (i > 0) {
+        expect(s.anchorProgress).toBeGreaterThan(CHAPTER_STATIONS[i - 1].anchorProgress);
+      }
+    }
+    expect(CHAPTER_STATIONS[4].leadsToFinalLetter).toBe(true);
+    expect(CHAPTER_STATIONS[4].nextChapterId).toBe('station-end');
   });
 
   it('generates valid SVG data URIs for placeholder memory frames', () => {

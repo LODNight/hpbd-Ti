@@ -45,9 +45,9 @@ export function MemoryLightbox({
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      journeyStore.isLocked = journeyStore.birthdayCardOpen || journeyStore.endingTriggered;
+      journeyStore.isLocked = journeyStore.endingTriggered;
       journeyStore.isPhotoOpen = false;
-      journeyStore.isPaused = journeyStore.birthdayCardOpen || journeyStore.endingTriggered;
+      journeyStore.isPaused = journeyStore.endingTriggered;
       journeyStore.notify();
     };
   }, [photo, onClose, onNavigate, hasPrev, hasNext]);

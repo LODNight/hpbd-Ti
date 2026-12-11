@@ -35,8 +35,8 @@ export function computeBackdropWeights(progress: number): [number, number, numbe
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
   const t12 = smoothstep(0.115, 0.165, p); // Chặng 1 meadow -> Chặng 2A grand canyon
   const t23 = smoothstep(0.245, 0.295, p); // Chặng 2A grand canyon -> Chặng 2B calm sea & storm
-  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.425 - 0.455)
-  const t34 = smoothstep(0.425, 0.455, p);
+  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.42 - 0.45)
+  const t34 = smoothstep(0.42, 0.45, p);
   const t45 = smoothstep(0.65, 0.7, p); // Chặng 3 flower meadow -> Chặng 4 birthday & Chặng 5 starry night
 
   const w1 = 1 - t12;
@@ -931,9 +931,9 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.40) & EXIT INTO FLOWER MEADOW (0.48) === */}
+      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.40) & EXIT BEFORE GA NHỮNG VẤT VẢ (0.454) === */}
       <MountainCavePortal anchorProgress={0.4} isExit={false} />
-      <MountainCavePortal anchorProgress={0.48} isExit={true} />
+      <MountainCavePortal anchorProgress={0.454} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (soft feathered gradient, no hard horizontal seam) === */}
       <mesh position={[0, 2.1, -0.35]}>

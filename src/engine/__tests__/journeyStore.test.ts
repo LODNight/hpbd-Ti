@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { DIALOGUE_BEATS, MEMORY_PHOTOS } from '../../data/journey';
+import { CHAPTER_STATIONS, DIALOGUE_BEATS, MEMORY_PHOTOS } from '../../data/journey';
 import {
   advanceEndingTimeline,
+  advanceStationState,
   applyMilestoneResistance,
   clampProgress,
   computeAtmospherePalette,
@@ -13,6 +14,7 @@ import {
   journeyStore,
   stepInertia,
   type EndingTimelineSnapshot,
+  type StationStateSnapshot,
 } from '../journeyStore';
 
 describe('journeyStore state & physics', () => {
@@ -73,11 +75,15 @@ describe('journeyStore state & physics', () => {
     expect(storm.oceanFactor).toBeGreaterThan(0.8);
     expect(storm.rainFactor).toBeGreaterThan(0.8);
 
-    const tunnel = computeAtmospherePalette(0.44);
+    const tunnel = computeAtmospherePalette(0.435);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
     expect(tunnel.tunnelExitBloom).toBe(0);
 
-    const exitBloom = computeAtmospherePalette(0.49);
+    // Ga Những vất vả sits cleanly outside tunnel darkness
+    const hardshipStationAtmo = computeAtmospherePalette(0.474);
+    expect(hardshipStationAtmo.tunnelDarkness).toBe(0);
+
+    const exitBloom = computeAtmospherePalette(0.495);
     expect(exitBloom.tunnelExitBloom).toBeGreaterThan(0.8);
 
     const flowers = computeAtmospherePalette(0.58);
@@ -177,5 +183,52 @@ describe('journeyStore state & physics', () => {
     const nextStop = getAdjacentMilestoneProgress(0, 1);
     expect(nextStop).toBeCloseTo(firstBeat, 4);
     expect(getAdjacentMilestoneProgress(nextStop, -1)).toBe(0);
+  });
+
+  it('transitions station arrival -> idle -> departure cleanly without duplicate sound cues on rapid scrub or revisit', () => {
+    const firstStation = CHAPTER_STATIONS[0];
+    let st: StationStateSnapshot = {
+      activeStationId: null,
+      stationPhase: 'traveling',
+      stationIdleElapsed: 0,
+      dismissedStationId: null,
+      cueSeq: 0,
+      lastStationCue: null,
+    };
+
+    // Enter station radius -> arriving + 1 arrive cue
+    st = advanceStationState(st, firstStation.anchorProgress - 0.008, 0.004, 0.016);
+    expect(st.stationPhase).toBe('arriving');
+    expect(st.activeStationId).toBe(firstStation.id);
+    expect(st.cueSeq).toBe(1);
+    expect(st.lastStationCue?.kind).toBe('arrive');
+
+    // Multiple progress jitters inside arriving/idle never duplicate arrive cue
+    st = advanceStationState(st, firstStation.anchorProgress, 0.0005, 0.016);
+    expect(st.stationPhase).toBe('idle');
+    st = advanceStationState(st, firstStation.anchorProgress + 0.002, 0.0001, 0.5);
+    expect(st.stationPhase).toBe('idle');
+    expect(st.cueSeq).toBe(1);
+
+    // Drag past departure boundary -> departing + 1 depart cue
+    st = advanceStationState(st, firstStation.anchorProgress + 0.017, 0.005, 0.016);
+    expect(st.stationPhase).toBe('departing');
+    expect(st.dismissedStationId).toBe(firstStation.id);
+    expect(st.cueSeq).toBe(2);
+    expect(st.lastStationCue?.kind).toBe('depart');
+
+    // Clear station exit radius -> back to traveling; revisiting later rearms arrive cue cleanly
+    st = advanceStationState(st, firstStation.anchorProgress + 0.03, 0.005, 0.016);
+    expect(st.stationPhase).toBe('traveling');
+    expect(st.dismissedStationId).toBeNull();
+    st = advanceStationState(st, firstStation.anchorProgress, 0.003, 0.016);
+    expect(st.stationPhase).toBe('arriving');
+    expect(st.cueSeq).toBe(3);
+
+    // Volume clamps cleanly to [0, 1]
+    journeyStore.setMasterVolume(1.4);
+    expect(journeyStore.masterVolume).toBe(1);
+    journeyStore.setMasterVolume(-0.2);
+    expect(journeyStore.masterVolume).toBe(0);
   });
 });

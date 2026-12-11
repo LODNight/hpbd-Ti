@@ -1,34 +1,45 @@
-import { computeAtmospherePalette } from './journeyStore';
+import {
+  CHAPTER_STATIONS,
+  type ChapterMusicProfile,
+  type ChapterStationId,
+} from '../data/journey';
+import { computeAtmospherePalette, type StationTravelPhase } from './journeyStore';
 
 /**
- * Hỗn hợp âm thanh theo tiến độ hành trình. Mọi lớp đều là hàm liên tục của `progress`
- * nên khi kéo qua ranh giới các chặng, âm thanh tự hòa trộn mượt (không bật/tắt đột ngột).
+ * Hỗn hợp âm thanh theo tiến độ hành trình và trạng thái bến ga.
+ * Mọi lớp đều là hàm liên tục của `progress` + `stationPhase` giúp chuyển cảnh & vào/rời ga êm ái.
  */
 export interface AudioMix {
-  /** Nhạc nền (hộp nhạc + pad, hoặc bgm.mp3 nếu có) */
+  /** Nhạc nền (hộp nhạc / piano + strings, hoặc bgm.mp3 nếu có) */
   musicGain: number;
   /** Lọc thông thấp tổng: hạ dần để âm thanh ấm, xa hơn trong hầm và lúc về đêm */
   lowPassHz: number;
-  /** Mưa (Chặng 3, tăng dần theo cơn bão) */
+  /** Mưa (Chặng 2B biển bão) */
   rainGain: number;
-  /** Gió: gió nhẹ đồng cỏ, gió hú hẻm núi, gió bão ngoài biển */
+  /** Gió: gió nhẹ đồng cỏ, gió hẻm núi, gió bão ngoài biển */
   windGain: number;
-  /** Tần số trung tâm của gió: càng cao càng "rít" */
+  /** Tần số trung tâm của gió */
   windToneHz: number;
   /** Chim hót ở đồng cỏ và thảo nguyên hoa */
   birdGain: number;
-  /** Sóng biển vỗ (Chặng 3) */
+  /** Sóng biển vỗ */
   oceanGain: number;
-  /** Nhịp sóng dâng: chậm khi biển lặng, nhanh khi có bão (Hz) */
+  /** Nhịp sóng dâng (Hz) */
   oceanSwellHz: number;
   /** Tiếng vọng trầm trong đường hầm */
   tunnelGain: number;
-  /** Dế kêu ở nhà ga đêm */
+  /** Tiếng côn trùng / dế kêu đêm */
   cricketGain: number;
-  /** Mật độ giai điệu hộp nhạc (0 = chỉ còn hợp âm nền) */
+  /** Không khí yên tĩnh sân ga khi tàu vào/dừng tại bến ga */
+  stationAmbienceGain: number;
+  /** Mật độ giai điệu nhạc nền (0 = chỉ còn hợp âm nền) */
   melodyDensity: number;
-  /** Sấm có thể nổ khi bão đủ lớn */
+  /** Sấm xa có thể vang khi bão đủ lớn */
   thunderEnabled: boolean;
+  /** Cấu hình hòa âm & âm sắc theo từng chặng hiện tại */
+  chapterMusicProfile: ChapterMusicProfile;
+  /** Đang dừng nghỉ cảm xúc tại sân ga */
+  isStationIdle: boolean;
 }
 
 function clamp01(v: number): number {
@@ -40,13 +51,36 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export function computeAudioMix(progress: number): AudioMix {
+export function resolveChapterMusicProfile(
+  progress: number,
+  activeStationId: ChapterStationId | null = null,
+  isFinalLetterOpen = false
+): ChapterMusicProfile {
+  const p = clamp01(Number.isFinite(progress) ? progress : 0);
+  if (isFinalLetterOpen || p >= 0.965) {
+    return 'final-letter';
+  }
+  if (activeStationId) {
+    const matched = CHAPTER_STATIONS.find((s) => s.id === activeStationId);
+    if (matched) return matched.musicProfile;
+  }
+  if (p < 0.14) return 'meadow';
+  if (p < 0.48) return 'hardship';
+  if (p < 0.67) return 'happiness';
+  if (p < 0.79) return 'birthday';
+  return 'special';
+}
+
+export function computeAudioMix(
+  progress: number,
+  stationPhase: StationTravelPhase = 'traveling',
+  activeStationId: ChapterStationId | null = null,
+  isFinalLetterOpen = false
+): AudioMix {
   const p = clamp01(Number.isFinite(progress) ? progress : 0);
   const atmo = computeAtmospherePalette(p);
 
-  // Đồng cỏ: rõ nhất từ khi rời ga tới trước hẻm núi (Chặng 1: 0.02 -> 0.14)
   const meadow = smoothstep(0.0, 0.025, p) * (1 - smoothstep(0.115, 0.16, p));
-
   const night = atmo.nightFactor;
   const tunnel = atmo.tunnelDarkness;
   const weather = atmo.weatherIntensity;
@@ -54,26 +88,57 @@ export function computeAudioMix(progress: number): AudioMix {
   const petals = atmo.petalFactor;
   const finalQuiet = smoothstep(0.955, 0.99, p);
 
+  const chapterMusicProfile = resolveChapterMusicProfile(p, activeStationId, isFinalLetterOpen);
+  const isStationIdle = stationPhase === 'idle';
+  const isArriving = stationPhase === 'arriving';
+  const isDeparting = stationPhase === 'departing';
+
+  const stationDamp = isStationIdle ? 0.65 : isArriving ? 0.76 : isDeparting ? 0.92 : 1;
   const baseMusicGain = Math.max(0.24, 0.56 - night * 0.24 - tunnel * 0.14 - weather * 0.06);
-  const musicGain = baseMusicGain * (1 - finalQuiet) + 0.06 * finalQuiet;
+  const finalLetterMult = isFinalLetterOpen ? 0.045 : 0.06;
+  const musicGain =
+    (baseMusicGain * stationDamp) * (1 - finalQuiet) + finalLetterMult * finalQuiet;
+
   const baseLowPassHz = Math.max(1800, 14000 - night * 10800 - tunnel * 9000 - weather * 4500);
-  const lowPassHz = baseLowPassHz * (1 - finalQuiet) + 1200 * finalQuiet;
+  const stationFilterMult = isStationIdle ? 0.78 : isArriving ? 0.88 : 1;
+  const lowPassHz = Math.max(
+    1150,
+    (baseLowPassHz * stationFilterMult) * (1 - finalQuiet) + 1200 * finalQuiet
+  );
+
+  const stationAmbienceGain = isFinalLetterOpen
+    ? 0.06
+    : isStationIdle
+      ? 0.28 * (1 - finalQuiet * 0.5)
+      : isArriving
+        ? 0.18
+        : isDeparting
+          ? 0.06
+          : 0;
 
   return {
     musicGain,
     lowPassHz,
-    rainGain: weather * 0.14,
+    rainGain: weather * 0.14 * (isStationIdle ? 0.6 : 1),
     windGain:
-      (meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06) * (1 - finalQuiet) +
-      0.045 * finalQuiet,
+      (meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06) *
+        (1 - finalQuiet) *
+        (isStationIdle ? 0.68 : 1) +
+      0.04 * finalQuiet,
     windToneHz: 260 + dust * 220 + weather * 140,
     birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
-    oceanGain: atmo.oceanFactor * (0.14 + weather * 0.16),
+    oceanGain: atmo.oceanFactor * (0.14 + weather * 0.16) * (isStationIdle ? 0.65 : 1),
     oceanSwellHz: 0.09 + weather * 0.22,
     tunnelGain: tunnel * 0.42,
-    cricketGain: atmo.fireflyFactor * (0.26 - finalQuiet * 0.18),
-    melodyDensity: clamp01(1 - tunnel * 0.75 - weather * 0.45 - night * 0.4 - finalQuiet * 0.45),
-    thunderEnabled: weather > 0.45,
+    cricketGain: atmo.fireflyFactor * (0.26 - finalQuiet * 0.19),
+    stationAmbienceGain,
+    melodyDensity: clamp01(
+      (1 - tunnel * 0.75 - weather * 0.45 - night * 0.4 - finalQuiet * 0.45) *
+        (isStationIdle ? 0.55 : 1)
+    ),
+    thunderEnabled: weather > 0.45 && !isStationIdle,
+    chapterMusicProfile,
+    isStationIdle,
   };
 }
 

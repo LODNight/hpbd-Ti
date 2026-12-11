@@ -29,21 +29,30 @@ describe('useJourneyAudio and multi-layer adaptive mix', () => {
     expect(storm.rainGain).toBeLessThanOrEqual(0.18);
     expect(storm.thunderEnabled).toBe(true);
 
-    const tunnel = computeAudioMix(0.44);
+    const tunnel = computeAudioMix(0.435);
     expect(tunnel.tunnelGain).toBeGreaterThan(0.3);
     expect(tunnel.lowPassHz).toBeLessThan(7000);
+    expect(tunnel.chapterMusicProfile).toBe('hardship');
 
     const flowers = computeAudioMix(0.58);
     expect(flowers.birdGain).toBeGreaterThan(0.3);
     expect(flowers.tunnelGain).toBe(0);
+    expect(flowers.chapterMusicProfile).toBe('happiness');
+
+    const stationIdle = computeAudioMix(0.665, 'idle', 'station-happiness', false);
+    expect(stationIdle.isStationIdle).toBe(true);
+    expect(stationIdle.stationAmbienceGain).toBeGreaterThan(0.2);
+    expect(stationIdle.musicGain).toBeLessThan(flowers.musicGain);
 
     const birthdayNight = computeAudioMix(0.76);
     expect(birthdayNight.musicGain).toBeLessThan(0.4);
     expect(birthdayNight.cricketGain).toBeGreaterThan(0.15);
+    expect(birthdayNight.chapterMusicProfile).toBe('birthday');
 
-    const finalQuiet = computeAudioMix(0.99);
+    const finalQuiet = computeAudioMix(0.99, 'traveling', null, true);
     expect(finalQuiet.musicGain).toBeLessThan(0.12);
     expect(finalQuiet.lowPassHz).toBeLessThanOrEqual(1500);
+    expect(finalQuiet.chapterMusicProfile).toBe('final-letter');
   });
 
   it('computes velocity-driven railway chug rhythm and stays silent when stopped', () => {
@@ -55,14 +64,16 @@ describe('useJourneyAudio and multi-layer adaptive mix', () => {
     expect(fast.gain).toBeGreaterThan(slow.gain);
   });
 
-  it('unlocks gracefully without throwing when AudioContext is missing (Review Focus #4)', () => {
+  it('unlocks gracefully without throwing when AudioContext is missing and updates volume cleanly', () => {
     const { result } = renderHook(() => useJourneyAudio());
     expect(() => {
       act(() => {
         result.current.unlockAudio();
+        result.current.setVolume(0.5);
         result.current.toggleMute();
       });
     }).not.toThrow();
+    expect(result.current.volume).toBe(0.5);
     expect(result.current.isMuted).toBe(true);
   });
 

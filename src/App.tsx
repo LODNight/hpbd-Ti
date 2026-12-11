@@ -11,7 +11,7 @@ import { MemoryLightbox } from './components/MemoryLightbox';
 import { DialogueBar } from './components/DialogueBar';
 import { AudioToggle } from './components/AudioToggle';
 import { JourneyNav } from './components/JourneyNav';
-import { BirthdayWishModal } from './components/BirthdayWishModal';
+import { StationStop } from './components/StationStop';
 import { EndingCard } from './components/EndingCard';
 
 export default function App() {
@@ -27,7 +27,7 @@ export default function App() {
     }
   }, []);
 
-  const { isMuted, toggleMute, unlockAudio } = useJourneyAudio();
+  const { isMuted, volume, toggleMute, setVolume, unlockAudio } = useJourneyAudio();
   const { resetJourney, stepJourney } = useJourneyScroll(stageRef, unlockAudio);
 
   const handleCloseLightbox = useCallback(() => {
@@ -63,7 +63,12 @@ export default function App() {
         <OpeningHint />
         <FloatingMemories onSelectPhoto={setSelectedPhoto} />
         <DialogueBar />
-        <AudioToggle isMuted={isMuted} onToggle={toggleMute} />
+        <AudioToggle
+          isMuted={isMuted}
+          volume={volume}
+          onToggle={toggleMute}
+          onVolumeChange={setVolume}
+        />
         <JourneyNav onStep={stepJourney} />
         <MemoryLightbox
           photo={selectedPhoto}
@@ -73,7 +78,7 @@ export default function App() {
           hasNext={selectedIndex >= 0 && selectedIndex < MEMORY_PHOTOS.length - 1}
         />
         <EndingCard onReplay={handleReplay} />
-        <BirthdayWishModal />
+        <StationStop />
       </main>
     </PortraitGuard>
   );

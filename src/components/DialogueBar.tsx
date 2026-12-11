@@ -8,20 +8,30 @@ export function DialogueBar() {
     getDialogueAtProgress(journeyStore.progress)
   );
   const [endingOpen, setEndingOpen] = useState(journeyStore.endingTriggered);
-  const [birthdayOpen, setBirthdayOpen] = useState(journeyStore.birthdayCardOpen);
+  const [atStationCard, setAtStationCard] = useState(
+    () =>
+      Boolean(journeyStore.activeStationId) &&
+      journeyStore.stationPhase === 'idle' &&
+      !journeyStore.stationOverlayDismissed
+  );
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const sync = () => {
       setBeat(getDialogueAtProgress(journeyStore.progress));
       setEndingOpen(journeyStore.endingTriggered);
-      setBirthdayOpen(journeyStore.birthdayCardOpen);
+      setAtStationCard(
+        Boolean(journeyStore.activeStationId) &&
+          (journeyStore.stationPhase === 'idle' ||
+            (journeyStore.stationPhase === 'arriving' && Math.abs(journeyStore.velocity) < 0.0018)) &&
+          !journeyStore.stationOverlayDismissed
+      );
     };
     sync();
     return journeyStore.subscribe(sync);
   }, []);
 
-  if (!beat || endingOpen || birthdayOpen) return null;
+  if (!beat || endingOpen || atStationCard) return null;
 
   const isTransition = beat.variant === 'transition';
 

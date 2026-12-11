@@ -1,19 +1,30 @@
-# Bảng Tổng Hợp Hành Trình — Chuyến Tàu Ký Ức (Bin gửi Ti)
+# Bảng Tổng Hợp Hành Trình, 5 Bến Ga Chặng & Hệ Thống Âm Thanh
 
-Tài liệu đối chiếu cấu trúc câu chuyện, mốc `progress` và phân bổ **132 ảnh/video thật** trong `public/memories/` khớp với [src/data/journey.ts](../src/data/journey.ts) và [src/data/memoriesManifest.ts](../src/data/memoriesManifest.ts).
+Tài liệu đối chiếu câu chuyện, **132 ảnh/video thật**, **5 bến ga chặng** (`StationStop.tsx` & `StationScene.tsx`), và thiết kế âm thanh theo trạng thái ([src/data/journey.ts](../src/data/journey.ts), [src/data/memoriesManifest.ts](../src/data/memoriesManifest.ts), [src/engine/audioMix.ts](../src/engine/audioMix.ts)).
 
 ---
 
-## Tổng Quan 9 Phân Đoạn Hành Trình (`0.00 → 1.00`)
+## 1. Cấu Trúc 5 Chặng Ảnh + Góc Thư Cuối (`132` Kỷ Niệm)
 
-| Phần | `stageId` | Mốc `progress` | Bối cảnh & Âm thanh | Số kỷ niệm |
-|---|---|---:|---|---:|
-| **Part 0 — Departure** | `station-start` | `0.00 – 0.02` | Ga khởi hành sáng sớm, lời chào mở đầu của Bin & hướng dẫn kéo | 0 |
-| **Part 1 — Khởi đầu** | `meadow` | `0.02 – 0.14` | Cánh đồng cỏ nắng sớm (`stage-1-meadow.jpg`), chim hót & hộp nhạc | 16 ảnh |
-| **Part 2A — Hẻm núi** | `mountains` | `0.14 – 0.27` | Hẻm núi đất đỏ, cát bụi bay ngang, gió trầm êm | 16 (trong 42) |
-| **Part 2B — Biển giông** | `storm` | `0.27 – 0.40` | Biển lặng rồi sóng dâng dần, mưa & sấm xa dịu | 16 (trong 42, gồm 1 `.mp4`) |
-| **Part 2C — Đường hầm** | `tunnel` | `0.40 – 0.48` | Khoảng lặng trong vách núi tối ấm, ánh đèn toa tàu & tiếng vọng | 10 (trong 42) |
-| **Part 3 — Niềm vui của em** | `flowers` | `0.48 – 0.67` | Thảo nguyên hoa pastel nắng vàng (`stage-4-flowers.jpg`), cánh hoa bay | 27 (25 ảnh + 2 `.mp4`) |
-| **Part 4 — Sinh nhật** | `birthday` | `0.67 – 0.79` | Hoàng hôn → Sân ga Sinh nhật đêm sao & thiệp chúc mời lên toa đặc biệt | 18 ảnh |
-| **Part 5 — Đặc biệt** | `special` | `0.79 – 0.96` | Toa tàu riêng ấm áp dưới trời đêm dịu, nhạc êm | 29 ảnh |
-| **Final — Góc nhỏ cuối sân ga** | `station-end` | `0.96 – 1.00` | Sân ga tối lặng, góc bàn đèn vàng & tờ giấy viết tay **Một chút tâm sự của anh** (`12/12 — 03:20`) | Lá thư cuối |
+| Chặng | Tiêu đề | Số kỷ niệm | Mốc nội dung | Bến ga kết chặng | Mốc ga |
+|---|---|---:|---|---|---:|
+| **00** | Ga Khởi Hành | — | `0.00 – 0.02` | Ga Khởi Hành (nắng sớm) | `0.000` |
+| **01** | **Khởi đầu** | **16** | `0.02 – 0.14` (`meadow`) | **Ga Khởi đầu** | `0.136` |
+| **02** | **Những vất vả** | **42** | `0.14 – 0.48` (`mountains` → `storm` → `tunnel`) | **Ga Những vất vả** | `0.474` |
+| **03** | **Niềm vui của em** | **27** | `0.48 – 0.67` (`flowers`) | **Ga Niềm vui của em** | `0.665` |
+| **04** | **Sinh nhật** | **18** | `0.67 – 0.79` (`birthday`) | **Ga Sinh nhật** | `0.785` |
+| **05** | **Những khoảnh khắc đặc biệt** | **29** | `0.79 – 0.96` (`special`) | **Ga Những khoảnh khắc đặc biệt** | `0.956` |
+| **06** | **Bức thư cuối cùng** | Thư viết tay | `0.96 – 1.00` (`station-end`) | **Góc riêng cuối sân ga** | `0.990` |
+
+---
+
+## 2. Thiết Kế Âm Thanh Theo Chặng & Trạng Thái Ga
+
+- **4 giai đoạn bến ga (`advanceStationState`):** `traveling` → `arriving` (giảm nhạc nền, phanh hơi 1 lần, chuông ga tới) → `idle` (nhạc tĩnh dịu + không khí sân ga, dừng tiếng bánh tàu) → `departing` (tín hiệu cửa + còi hơi nhẹ 1 lần, crossfade sang chặng mới).
+- **Âm nhạc & Môi trường từng chặng:**
+  - **01 · Khởi đầu (`meadow`):** Chim hót, gió nhẹ đồng cỏ · Piano + acoustic `Cmaj7` sáng ấm.
+  - **02 · Những vất vả (`hardship`):** Gió hẻm núi, sóng & mưa bão, tiếng vọng hầm · Piano trầm + strings dịu `Am9–Fmaj7`.
+  - **03 · Niềm vui của em (`happiness`):** Chim hót & gió thảo nguyên · Piano + acoustic `Gmaj7` trong trẻo.
+  - **04 · Sinh nhật (`birthday`):** Không gian đêm sớm & chuông nhỏ · Piano + hộp nhạc `Fmaj7` ấm áp.
+  - **05 · Đặc biệt (`special`):** Dế đêm & gió nhẹ · Piano sâu lắng + strings `Ebmaj7`.
+  - **06 · Bức thư cuối (`final-letter`):** Sân ga đêm yên tĩnh · Piano tối giản âm lượng rất nhỏ.

@@ -11,6 +11,46 @@ export type StageId =
   | 'special'
   | 'station-end';
 
+export type ChapterStationId =
+  | 'station-beginning'
+  | 'station-hardship'
+  | 'station-happiness'
+  | 'station-birthday'
+  | 'station-special';
+
+export type StationTheme = 'meadow' | 'mountains' | 'flowers' | 'birthday' | 'special';
+
+export type ChapterMusicProfile =
+  | 'meadow'
+  | 'hardship'
+  | 'happiness'
+  | 'birthday'
+  | 'special'
+  | 'final-letter';
+
+export type StationCueStyle = 'soft' | 'deep' | 'bright' | 'warm' | 'intimate';
+
+export interface ChapterStationConfig {
+  id: ChapterStationId;
+  order: string;
+  chapterId: StageId;
+  chapterTitle: string;
+  stationName: string;
+  subtitle: string;
+  anchorProgress: number;
+  departureTargetProgress: number;
+  theme: StationTheme;
+  accentHex: string;
+  closingNarration: string[];
+  transitionLine?: string;
+  nextDestinationLabel: string;
+  nextChapterId: StageId;
+  audioEnvId: string;
+  musicProfile: ChapterMusicProfile;
+  cueStyle: StationCueStyle;
+  leadsToFinalLetter?: boolean;
+}
+
 export interface StageConfig {
   id: StageId;
   name: string;
@@ -277,6 +317,116 @@ export const BIRTHDAY_WISH: BirthdayWishConfig = {
   transitionLine: 'Hehehe, đây là một món quà đặc biệt anh gửi tới em.',
   continueLabel: 'Lên toa tàu đặc biệt',
 };
+
+export const CHAPTER_STATIONS: ChapterStationConfig[] = [
+  {
+    id: 'station-beginning',
+    order: '01',
+    chapterId: 'meadow',
+    chapterTitle: 'Khởi đầu',
+    stationName: 'Ga Khởi đầu',
+    subtitle: 'Cánh đồng nắng sớm',
+    anchorProgress: 0.136,
+    departureTargetProgress: 0.148,
+    theme: 'meadow',
+    accentHex: '#73956f',
+    closingNarration: [
+      'Khởi đầu lúc nào cũng có những lúc vui, những lúc nhìn lại và cả những lúc khiến ta phải dừng lại một nhịp ha.',
+    ],
+    transitionLine: 'Cùng nhau đi tiếp nào!',
+    nextDestinationLabel: 'Tới Chặng 2 · Những vất vả',
+    nextChapterId: 'mountains',
+    audioEnvId: 'meadow-birds',
+    musicProfile: 'meadow',
+    cueStyle: 'soft',
+  },
+  {
+    id: 'station-hardship',
+    order: '02',
+    chapterId: 'tunnel',
+    chapterTitle: 'Những vất vả',
+    stationName: 'Ga Những vất vả',
+    subtitle: 'Sân ga vách đá yên tĩnh',
+    anchorProgress: 0.474,
+    departureTargetProgress: 0.488,
+    theme: 'mountains',
+    accentHex: '#8d745f',
+    closingNarration: [
+      'Nhưng mà em giỏi lắm nè. Mọi thứ em đều đã cố gắng vượt qua ruì.',
+      'Anh mong em sẽ luôn nhớ rằng, những nỗ lực của em đều rất đáng trân trọng.',
+    ],
+    transitionLine: 'Sau những vất vả đó, lại sẽ có những cánh cửa sáng được mở ra.',
+    nextDestinationLabel: 'Tới Chặng 3 · Niềm vui của em',
+    nextChapterId: 'flowers',
+    audioEnvId: 'rocky-wind',
+    musicProfile: 'hardship',
+    cueStyle: 'deep',
+  },
+  {
+    id: 'station-happiness',
+    order: '03',
+    chapterId: 'flowers',
+    chapterTitle: 'Niềm vui của em',
+    stationName: 'Ga Niềm vui của em',
+    subtitle: 'Thảo nguyên hoa ngập nắng',
+    anchorProgress: 0.665,
+    departureTargetProgress: 0.678,
+    theme: 'flowers',
+    accentHex: '#c8848c',
+    closingNarration: [
+      'Nhìn thấy em vui, là anh cảm thấy như bình minh đón nắng sớm é kkk. Ấm áp và rạng ngời ko thể tả nè.',
+      'Anh mong rằng em sẽ luôn giữ được nụ cười này, dù phía trước có bao nhiêu điều đang chờ đón đi nữa.',
+    ],
+    transitionLine: 'Chúng ta cùng đi tới chặng cuối thoii!',
+    nextDestinationLabel: 'Tới Chặng 4 · Sinh nhật',
+    nextChapterId: 'birthday',
+    audioEnvId: 'flower-breeze',
+    musicProfile: 'happiness',
+    cueStyle: 'bright',
+  },
+  {
+    id: 'station-birthday',
+    order: '04',
+    chapterId: 'birthday',
+    chapterTitle: 'Sinh nhật',
+    stationName: 'Ga Sinh nhật',
+    subtitle: 'Sân ga đêm ánh đèn lồng',
+    anchorProgress: 0.785,
+    departureTargetProgress: 0.805,
+    theme: 'birthday',
+    accentHex: '#d4a259',
+    closingNarration: BIRTHDAY_WISH.lines,
+    transitionLine: BIRTHDAY_WISH.transitionLine,
+    nextDestinationLabel: BIRTHDAY_WISH.continueLabel,
+    nextChapterId: 'special',
+    audioEnvId: 'evening-lanterns',
+    musicProfile: 'birthday',
+    cueStyle: 'warm',
+  },
+  {
+    id: 'station-special',
+    order: '05',
+    chapterId: 'special',
+    chapterTitle: 'Những khoảnh khắc đặc biệt',
+    stationName: 'Ga Những khoảnh khắc đặc biệt',
+    subtitle: 'Đêm xanh sâu ấm áp',
+    anchorProgress: 0.956,
+    departureTargetProgress: 0.988,
+    theme: 'special',
+    accentHex: '#9b8ec4',
+    closingNarration: [
+      'Thật sự, tới hiện tại, khi nhìn lại, anh vẫn còn chưa thật sự tin là mình đã làm được é. Được đồng hành cùng em nè.',
+      'Nhưng mà với anh, những khoảnh khắc này thật sự rất đáng trân trọng. Anh mong rằng chúng ta sẽ còn có thêm thật nhiều kỷ niệm đẹp nữa.',
+    ],
+    transitionLine: 'Chuyến tàu sắp đến điểm dừng rồi nè. Nhưng mà anh vẫn còn một điều muốn gửi đến em.',
+    nextDestinationLabel: 'Tới góc nhỏ cuối sân ga',
+    nextChapterId: 'station-end',
+    audioEnvId: 'night-insects',
+    musicProfile: 'special',
+    cueStyle: 'intimate',
+    leadsToFinalLetter: true,
+  },
+];
 
 export const ENDING_WISH: EndingWishConfig = {
   eyebrow: 'Góc nhỏ cuối sân ga',

@@ -1,20 +1,25 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, act } from '@testing-library/react';
 import { AudioToggle } from '../AudioToggle';
-import { BirthdayWishModal } from '../BirthdayWishModal';
 import { EndingCard } from '../EndingCard';
 import { journeyStore } from '../../engine/journeyStore';
-import { BIRTHDAY_WISH, ENDING_WISH } from '../../data/journey';
+import { ENDING_WISH } from '../../data/journey';
 
-describe('AudioToggle, BirthdayWishModal, and Final Handwritten Letter', () => {
+describe('AudioToggle, volume control, and Final Handwritten Letter', () => {
   beforeEach(() => {
     journeyStore.reset();
   });
 
-  it('keeps AudioToggle hidden on opening screen until hasStarted becomes true', () => {
+  it('keeps AudioToggle hidden at opening screen and supports mute + volume slider once started', () => {
     const onToggle = vi.fn();
-    const { queryByRole, getByRole } = render(
-      <AudioToggle isMuted={false} onToggle={onToggle} />
+    const onVolumeChange = vi.fn();
+    const { queryByRole, getByLabelText } = render(
+      <AudioToggle
+        isMuted={false}
+        volume={0.8}
+        onToggle={onToggle}
+        onVolumeChange={onVolumeChange}
+      />
     );
     expect(queryByRole('button')).not.toBeInTheDocument();
 
@@ -23,27 +28,13 @@ describe('AudioToggle, BirthdayWishModal, and Final Handwritten Letter', () => {
       journeyStore.notify();
     });
 
-    const btn = getByRole('button');
-    fireEvent.click(btn);
+    fireEvent.click(getByLabelText('Tắt âm thanh'));
     expect(onToggle).toHaveBeenCalledTimes(1);
-  });
 
-  it('shows BirthdayWishModal at Birthday Station and continues onto Part 5 carriage', () => {
-    const { queryByTestId, getByTestId, getByText } = render(<BirthdayWishModal />);
-    expect(queryByTestId('birthday-wish-card')).not.toBeInTheDocument();
-
-    act(() => {
-      journeyStore.progress = 0.785;
-      journeyStore.openBirthdayCard();
-    });
-
-    expect(getByTestId('birthday-wish-card')).toBeInTheDocument();
-    expect(getByText(BIRTHDAY_WISH.title)).toBeInTheDocument();
-
-    fireEvent.click(getByText(BIRTHDAY_WISH.continueLabel));
-    expect(journeyStore.birthdayCardOpen).toBe(false);
-    expect(journeyStore.birthdayCardDismissed).toBe(true);
-    expect(journeyStore.targetProgress).toBeCloseTo(0.805, 4);
+    fireEvent.click(getByLabelText('Chỉnh âm lượng'));
+    const slider = getByLabelText('Âm lượng') as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '0.45' } });
+    expect(onVolumeChange).toHaveBeenCalledWith(0.45);
   });
 
   it('prompts with quiet corner folded letter, reveals full handwritten letter on tap, and replays cleanly', () => {

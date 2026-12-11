@@ -1,11 +1,30 @@
 import {
+  CHAPTER_STATIONS,
   DIALOGUE_BEATS,
   JOURNEY_STAGES,
   MEMORY_PHOTOS,
+  type ChapterStationId,
   type DialogueBeat,
   type MemoryPhoto,
   type StageId,
 } from '../data/journey';
+
+export type StationTravelPhase = 'traveling' | 'arriving' | 'idle' | 'departing';
+
+export interface StationCueEvent {
+  seq: number;
+  stationId: ChapterStationId;
+  kind: 'arrive' | 'depart';
+}
+
+export interface StationStateSnapshot {
+  activeStationId: ChapterStationId | null;
+  stationPhase: StationTravelPhase;
+  stationIdleElapsed: number;
+  dismissedStationId: ChapterStationId | null;
+  cueSeq: number;
+  lastStationCue: StationCueEvent | null;
+}
 
 export type EndingPhase =
   | 'idle'
@@ -89,11 +108,16 @@ export function stepInertia(
 }
 
 /**
- * Làm dịu nhẹ tốc độ kéo (~25%) khi đi qua các mốc lời thoại chính để người xem dễ đọc,
+ * Làm dịu nhẹ tốc độ kéo khi tiến vào bến ga (~38%) và qua mốc lời thoại (~25%),
  * không bao giờ khóa cứng hoặc ép dừng thao tác kéo.
  */
 export function applyMilestoneResistance(progress: number, deltaProgress: number): number {
   const p = clampProgress(progress);
+  for (const s of CHAPTER_STATIONS) {
+    if (Math.abs(p - s.anchorProgress) < 0.012) {
+      return deltaProgress * 0.62;
+    }
+  }
   for (const beat of DIALOGUE_BEATS) {
     if (Math.abs(p - beat.at) < 0.006) {
       return deltaProgress * 0.75;
@@ -107,12 +131,14 @@ export function applyMilestoneResistance(progress: number, deltaProgress: number
  */
 export function getAdjacentMilestoneProgress(progress: number, dir: -1 | 1): number {
   const p = clampProgress(progress);
-  const stops = [
-    0,
-    ...DIALOGUE_BEATS.map((b) => b.at),
-    0.785,
-    0.985,
-  ].sort((a, b) => a - b);
+  const stops = Array.from(
+    new Set([
+      0,
+      ...DIALOGUE_BEATS.map((b) => b.at),
+      ...CHAPTER_STATIONS.map((s) => s.anchorProgress),
+      0.985,
+    ])
+  ).sort((a, b) => a - b);
 
   if (dir > 0) {
     for (const s of stops) {
@@ -125,6 +151,105 @@ export function getAdjacentMilestoneProgress(progress: number, dir: -1 | 1): num
     if (stops[i] < p - 0.008) return stops[i];
   }
   return 0;
+}
+
+const STATION_ARRIVE_RADIUS = 0.014;
+const STATION_IDLE_RADIUS = 0.011;
+const STATION_EXIT_RADIUS = 0.021;
+const STATION_REARM_RADIUS = 0.028;
+
+/**
+ * Máy trạng thái chuyển tiếp giữa hành trình và 5 bến ga chặng với vùng trễ (hysteresis),
+ * đảm bảo mỗi lần vào ga / rời ga chỉ phát đúng 1 tín hiệu âm thanh dù kéo nhanh hoặc quay đầu.
+ */
+export function advanceStationState(
+  prev: StationStateSnapshot,
+  progress: number,
+  velocity: number,
+  dt: number
+): StationStateSnapshot {
+  const p = clampProgress(progress);
+  const safeDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0.016, 0.001), 0.05);
+  const speed = Math.abs(Number.isFinite(velocity) ? velocity : 0);
+
+  let dismissedId = prev.dismissedStationId;
+  if (dismissedId) {
+    const dismissedStation = CHAPTER_STATIONS.find((s) => s.id === dismissedId);
+    if (!dismissedStation || Math.abs(p - dismissedStation.anchorProgress) > STATION_REARM_RADIUS) {
+      dismissedId = null;
+    }
+  }
+
+  let activeId = prev.activeStationId;
+  let phase = prev.stationPhase;
+  let idleElapsed = prev.stationIdleElapsed;
+  let cueSeq = prev.cueSeq;
+  let lastCue = prev.lastStationCue;
+
+  const activeStation = activeId
+    ? CHAPTER_STATIONS.find((s) => s.id === activeId) ?? null
+    : null;
+
+  let nearestStation = null as (typeof CHAPTER_STATIONS)[number] | null;
+  let bestDist = Infinity;
+  for (const s of CHAPTER_STATIONS) {
+    if (s.id === dismissedId) continue;
+    const dist = Math.abs(p - s.anchorProgress);
+    if (dist <= STATION_ARRIVE_RADIUS && dist < bestDist) {
+      bestDist = dist;
+      nearestStation = s;
+    }
+  }
+
+  if (phase === 'traveling') {
+    if (nearestStation) {
+      activeId = nearestStation.id;
+      phase = 'arriving';
+      idleElapsed = 0;
+      cueSeq += 1;
+      lastCue = { seq: cueSeq, stationId: nearestStation.id, kind: 'arrive' };
+    }
+  } else if (phase === 'arriving') {
+    if (!activeStation || Math.abs(p - activeStation.anchorProgress) > STATION_EXIT_RADIUS) {
+      activeId = null;
+      phase = 'traveling';
+      idleElapsed = 0;
+    } else if (
+      Math.abs(p - activeStation.anchorProgress) <= STATION_IDLE_RADIUS &&
+      speed < 0.0022
+    ) {
+      phase = 'idle';
+      idleElapsed = 0;
+    }
+  } else if (phase === 'idle') {
+    if (!activeStation) {
+      phase = 'traveling';
+      idleElapsed = 0;
+    } else if (Math.abs(p - activeStation.anchorProgress) > 0.015) {
+      phase = 'departing';
+      dismissedId = activeStation.id;
+      idleElapsed = 0;
+      cueSeq += 1;
+      lastCue = { seq: cueSeq, stationId: activeStation.id, kind: 'depart' };
+    } else {
+      idleElapsed += safeDt;
+    }
+  } else if (phase === 'departing') {
+    if (!activeStation || Math.abs(p - activeStation.anchorProgress) > STATION_EXIT_RADIUS) {
+      activeId = null;
+      phase = 'traveling';
+      idleElapsed = 0;
+    }
+  }
+
+  return {
+    activeStationId: activeId,
+    stationPhase: phase,
+    stationIdleElapsed: idleElapsed,
+    dismissedStationId: dismissedId,
+    cueSeq,
+    lastStationCue: lastCue,
+  };
 }
 
 export function getStageAtProgress(progress: number): StageId {
@@ -257,6 +382,17 @@ const PALETTE_STOPS: PaletteStop[] = [
     sunColor: '#4a5263',
     hemiSkyColor: '#262c38',
     hemiGroundColor: '#1d222b',
+  },
+  {
+    at: 0.474,
+    skyTop: '#7a838c',
+    skyBottom: '#b8bdc2',
+    fogColor: '#9da4ab',
+    lightIntensity: 0.78,
+    sunPosition: [-2, 8, 6],
+    sunColor: '#d9dfe6',
+    hemiSkyColor: '#9ca5b0',
+    hemiGroundColor: '#66635e',
   },
   {
     at: 0.58,
@@ -392,8 +528,8 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     oceanFactor,
     weatherIntensity,
     rainFactor: weatherIntensity,
-    tunnelDarkness: bell(p, 0.392, 0.42, 0.46, 0.492),
-    tunnelExitBloom: bell(p, 0.465, 0.485, 0.495, 0.53),
+    tunnelDarkness: bell(p, 0.392, 0.415, 0.442, 0.46),
+    tunnelExitBloom: bell(p, 0.478, 0.492, 0.502, 0.535),
     petalFactor: bell(p, 0.48, 0.51, 0.65, 0.685),
     nightFactor: smoothstep(0.66, 0.72, p),
     fireflyFactor: smoothstep(0.67, 0.73, p) * (1 - smoothstep(0.955, 0.99, p) * 0.65),
@@ -559,9 +695,15 @@ class JourneyStore {
   activeStageId: StageId = 'station-start';
   activeDialogueId: string | null = null;
 
-  // === Birthday Wish Modal State (Chặng 4: Sinh nhật) ===
-  birthdayCardOpen = false;
-  birthdayCardDismissed = false;
+  // === Station Transition State (5 Chapter Stations) ===
+  activeStationId: ChapterStationId | null = null;
+  stationPhase: StationTravelPhase = 'traveling';
+  stationIdleElapsed = 0;
+  dismissedStationId: ChapterStationId | null = null;
+  stationOverlayDismissed = false;
+  cueSeq = 0;
+  lastStationCue: StationCueEvent | null = null;
+  masterVolume = 1;
 
   // === Ending Timeline State ===
   endingPhase: EndingPhase = 'idle';
@@ -587,22 +729,35 @@ class JourneyStore {
     return this.atmosphere;
   }
 
-  openBirthdayCard(): void {
-    this.birthdayCardOpen = true;
-    this.isLocked = true;
-    this.isPaused = true;
+  departActiveStation(): void {
+    const station = CHAPTER_STATIONS.find((s) => s.id === this.activeStationId);
+    if (!station) return;
+    if (this.stationPhase !== 'departing') {
+      this.cueSeq += 1;
+      this.lastStationCue = { seq: this.cueSeq, stationId: station.id, kind: 'depart' };
+    }
+    this.stationPhase = 'departing';
+    this.dismissedStationId = station.id;
+    this.stationOverlayDismissed = false;
+    this.isLocked = this.isPhotoOpen || this.endingTriggered;
+    this.isPaused = this.isPhotoOpen || this.endingTriggered;
+    this.targetProgress = clampProgress(station.departureTargetProgress);
+    this.direction = 1;
     this.notify();
   }
 
-  closeBirthdayCard(advanceToSpecial = false): void {
-    this.birthdayCardOpen = false;
-    this.birthdayCardDismissed = true;
-    this.isLocked = this.isPhotoOpen || this.endingTriggered;
-    this.isPaused = this.isPhotoOpen || this.endingTriggered;
-    if (advanceToSpecial && this.targetProgress < 0.805) {
-      this.targetProgress = 0.805;
-      this.direction = 1;
-    }
+  dismissStationOverlay(): void {
+    this.stationOverlayDismissed = true;
+    this.notify();
+  }
+
+  reopenStationOverlay(): void {
+    this.stationOverlayDismissed = false;
+    this.notify();
+  }
+
+  setMasterVolume(vol: number): void {
+    this.masterVolume = Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 1;
     this.notify();
   }
 
@@ -618,8 +773,8 @@ class JourneyStore {
   closeFinalLetter(): void {
     this.endingTriggered = false;
     this.endingDismissed = true;
-    this.isLocked = this.isPhotoOpen || this.birthdayCardOpen;
-    this.isPaused = this.isPhotoOpen || this.birthdayCardOpen;
+    this.isLocked = this.isPhotoOpen;
+    this.isPaused = this.isPhotoOpen;
     this.notify();
   }
 
@@ -647,8 +802,13 @@ class JourneyStore {
     this.activeStageId = 'station-start';
     this.activeDialogueId = null;
 
-    this.birthdayCardOpen = false;
-    this.birthdayCardDismissed = false;
+    this.activeStationId = null;
+    this.stationPhase = 'traveling';
+    this.stationIdleElapsed = 0;
+    this.dismissedStationId = null;
+    this.stationOverlayDismissed = false;
+    this.cueSeq = 0;
+    this.lastStationCue = null;
 
     this.endingPhase = 'idle';
     this.endingElapsed = 0;

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { CHAPTER_STATIONS } from '../data/journey';
 import {
   advanceEndingTimeline,
+  advanceStationState,
   applyMilestoneResistance,
   clampProgress,
   getAdjacentMilestoneProgress,
@@ -27,12 +29,13 @@ export function useJourneyScroll(
     if (!journeyStore.hasStarted) {
       journeyStore.hasStarted = true;
     }
+    if (journeyStore.activeStationId && journeyStore.stationPhase === 'idle' && dir === 1) {
+      journeyStore.departActiveStation();
+      return;
+    }
     const nextTarget = getAdjacentMilestoneProgress(journeyStore.targetProgress, dir);
     journeyStore.targetProgress = nextTarget;
     journeyStore.direction = dir;
-    if (nextTarget < 0.73) {
-      journeyStore.birthdayCardDismissed = false;
-    }
     if (nextTarget < 0.94) {
       journeyStore.endingDismissed = false;
     }
@@ -112,9 +115,6 @@ export function useJourneyScroll(
       if (journeyStore.targetProgress > 0.002) {
         markStarted();
       }
-      if (journeyStore.targetProgress < 0.73) {
-        journeyStore.birthdayCardDismissed = false;
-      }
       if (journeyStore.targetProgress < 0.94) {
         journeyStore.endingDismissed = false;
       }
@@ -141,9 +141,6 @@ export function useJourneyScroll(
       }
       if (journeyStore.targetProgress > 0.002) {
         markStarted();
-      }
-      if (journeyStore.targetProgress < 0.73) {
-        journeyStore.birthdayCardDismissed = false;
       }
       if (journeyStore.targetProgress < 0.94) {
         journeyStore.endingDismissed = false;
@@ -181,18 +178,56 @@ export function useJourneyScroll(
 
       let shouldNotify = false;
 
-      // Open Birthday Station wish once when arriving near 0.785
+      // Advance chapter station arrival / idle / departure state machine
+      const prevStationId = journeyStore.activeStationId;
+      const prevStationPhase = journeyStore.stationPhase;
+      const prevCueSeq = journeyStore.cueSeq;
+      const nextStation = advanceStationState(
+        {
+          activeStationId: journeyStore.activeStationId,
+          stationPhase: journeyStore.stationPhase,
+          stationIdleElapsed: journeyStore.stationIdleElapsed,
+          dismissedStationId: journeyStore.dismissedStationId,
+          cueSeq: journeyStore.cueSeq,
+          lastStationCue: journeyStore.lastStationCue,
+        },
+        journeyStore.progress,
+        journeyStore.velocity,
+        dt
+      );
+      journeyStore.activeStationId = nextStation.activeStationId;
+      journeyStore.stationPhase = nextStation.stationPhase;
+      journeyStore.stationIdleElapsed = nextStation.stationIdleElapsed;
+      journeyStore.dismissedStationId = nextStation.dismissedStationId;
+      journeyStore.cueSeq = nextStation.cueSeq;
+      journeyStore.lastStationCue = nextStation.lastStationCue;
+
+      if (nextStation.activeStationId !== prevStationId && nextStation.activeStationId) {
+        journeyStore.stationOverlayDismissed = false;
+      }
       if (
-        journeyStore.progress >= 0.778 &&
-        journeyStore.progress <= 0.805 &&
-        Math.abs(journeyStore.velocity) < 0.0025 &&
-        !journeyStore.birthdayCardDismissed &&
-        !journeyStore.birthdayCardOpen
+        nextStation.activeStationId !== prevStationId ||
+        nextStation.stationPhase !== prevStationPhase ||
+        nextStation.cueSeq !== prevCueSeq
       ) {
-        journeyStore.birthdayCardOpen = true;
-        journeyStore.isLocked = true;
-        journeyStore.isPaused = true;
         shouldNotify = true;
+      }
+
+      // Gently glide train onto platform center once released near a chapter station
+      if (
+        nextStation.stationPhase === 'arriving' &&
+        nextStation.activeStationId &&
+        !journeyStore.isDragging
+      ) {
+        const station = CHAPTER_STATIONS.find((s) => s.id === nextStation.activeStationId);
+        if (
+          station &&
+          Math.abs(journeyStore.targetProgress - station.anchorProgress) <= 0.013 &&
+          Math.abs(journeyStore.velocity) < 0.0035
+        ) {
+          journeyStore.targetProgress +=
+            (station.anchorProgress - journeyStore.targetProgress) * 0.14;
+        }
       }
 
       // Advance independent Ending Timeline at Final Station corner
@@ -212,9 +247,15 @@ export function useJourneyScroll(
       );
       journeyStore.endingPhase = nextEnding.endingPhase;
       journeyStore.endingElapsed = nextEnding.endingElapsed;
-      journeyStore.doorOpenProgress = nextEnding.doorOpenProgress;
       journeyStore.endingTriggered = nextEnding.endingTriggered;
       journeyStore.endingDismissed = nextEnding.endingDismissed;
+      if (journeyStore.progress >= 0.94) {
+        journeyStore.doorOpenProgress = nextEnding.doorOpenProgress;
+      } else if (nextStation.stationPhase === 'idle') {
+        journeyStore.doorOpenProgress = Math.min(0.72, journeyStore.doorOpenProgress + dt * 0.9);
+      } else {
+        journeyStore.doorOpenProgress = Math.max(0, journeyStore.doorOpenProgress - dt * 1.8);
+      }
       if (nextEnding.endingPhase !== prevPhase || nextEnding.endingTriggered !== prevTriggered) {
         shouldNotify = true;
       }
