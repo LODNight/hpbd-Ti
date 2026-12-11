@@ -249,6 +249,114 @@ function FlowerMeadowPatch({ offsetX, spanX = 32 }: { offsetX: number; spanX?: n
   );
 }
 
+function createCliffOverhangShape(isExit: boolean): THREE.Shape {
+  const dir = isExit ? -1 : 1;
+  const s = new THREE.Shape();
+  // Rocky cliff rising steeply on the cave side and sloping organically into the mountain
+  s.moveTo(-2.2 * dir, 1.55);
+  s.lineTo(-1.55 * dir, 1.85);
+  s.lineTo(-0.85 * dir, 2.55);
+  s.lineTo(0.15 * dir, 3.6);
+  s.lineTo(1.6 * dir, 4.65);
+  s.lineTo(3.8 * dir, 5.1);
+  s.lineTo(5.6 * dir, 4.2);
+  s.lineTo(6.2 * dir, -2.2);
+  s.lineTo(1.15 * dir, -2.2);
+  // Natural arched rocky cave mouth opening on the track side
+  s.quadraticCurveTo(1.25 * dir, 1.35, -0.35 * dir, 1.48);
+  s.quadraticCurveTo(-1.35 * dir, 1.52, -2.2 * dir, 1.55);
+  s.closePath();
+  return s;
+}
+
+function createCliffBackWallShape(isExit: boolean): THREE.Shape {
+  const dir = isExit ? -1 : 1;
+  const s = new THREE.Shape();
+  s.moveTo(-2.6 * dir, -2.2);
+  s.lineTo(-1.8 * dir, 0.9);
+  s.lineTo(-0.9 * dir, 2.35);
+  s.lineTo(0.35 * dir, 3.75);
+  s.lineTo(1.9 * dir, 4.8);
+  s.lineTo(4.2 * dir, 5.15);
+  s.lineTo(6.2 * dir, 4.25);
+  s.lineTo(6.4 * dir, -2.2);
+  s.closePath();
+  return s;
+}
+
+/**
+ * Vách núi đá tự nhiên có cửa hang để đoàn tàu đi vào (Chặng 4a) và chui ra thảo nguyên hoa (Chặng 4b).
+ * Tách thành 2 lớp trước/sau đường ray (z = -0.25 và z = +0.96) để đoàn tàu thật sự chui vào lòng núi.
+ */
+function MountainCavePortal({
+  anchorProgress,
+  isExit = false,
+}: {
+  anchorProgress: number;
+  isExit?: boolean;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const dir = isExit ? -1 : 1;
+
+  const overhangGeo = useMemo(() => new THREE.ShapeGeometry(createCliffOverhangShape(isExit)), [isExit]);
+  const backWallGeo = useMemo(() => new THREE.ShapeGeometry(createCliffBackWallShape(isExit)), [isExit]);
+
+  useEffect(() => {
+    return () => {
+      overhangGeo.dispose();
+      backWallGeo.dispose();
+    };
+  }, [overhangGeo, backWallGeo]);
+
+  useFrame(() => {
+    if (!groupRef.current) return;
+    const offsetX = (anchorProgress - journeyStore.progress) * WORLD_SPAN;
+    groupRef.current.position.x = offsetX;
+    groupRef.current.visible = Math.abs(offsetX) < 24;
+  });
+
+  return (
+    <group ref={groupRef} position={[0, -0.95, 0]}>
+      {/* Back rocky cliff silhouette & deep cave mouth behind the train (z = -0.25) */}
+      <mesh geometry={backWallGeo} position={[0, 0, -0.28]}>
+        <meshStandardMaterial color={isExit ? '#5d6b64' : '#4f5a63'} roughness={0.96} />
+      </mesh>
+      {/* Deep dark cave opening behind rails */}
+      <mesh position={[0.15 * dir, 0.55, -0.22]}>
+        <circleGeometry args={[1.45, 18, 0, Math.PI]} />
+        <meshBasicMaterial color="#11151d" />
+      </mesh>
+      <mesh position={[0.15 * dir, -0.2, -0.22]}>
+        <planeGeometry args={[2.9, 1.55]} />
+        <meshBasicMaterial color="#11151d" />
+      </mesh>
+
+      {/* Front overhanging mountainside cliff brow in front of the train (z = +0.98) */}
+      <mesh geometry={overhangGeo} position={[0, 0, 0.98]}>
+        <meshStandardMaterial color={isExit ? '#6a7a6f' : '#58646e'} roughness={0.94} />
+      </mesh>
+      {/* Faceted boulders framing the cliff corner */}
+      <mesh position={[-0.95 * dir, 1.72, 1.06]} rotation={[0.2, 0.3, -0.25]}>
+        <dodecahedronGeometry args={[0.52, 0]} />
+        <meshStandardMaterial color={isExit ? '#748276' : '#64707a'} roughness={0.95} />
+      </mesh>
+      <mesh position={[0.55 * dir, 2.35, 1.08]} rotation={[0.1, -0.4, 0.2]}>
+        <dodecahedronGeometry args={[0.72, 0]} />
+        <meshStandardMaterial color={isExit ? '#637369' : '#535f69'} roughness={0.95} />
+      </mesh>
+      <mesh position={[1.55 * dir, -0.05, 1.06]} rotation={[0.3, 0.2, 0.4]}>
+        <dodecahedronGeometry args={[0.62, 0]} />
+        <meshStandardMaterial color={isExit ? '#707d73' : '#5f6a73'} roughness={0.95} />
+      </mesh>
+      {/* Soft mossy/grassy tuft on top edge of cliff */}
+      <mesh position={[0.9 * dir, 3.0, 1.05]} rotation={[0, 0, isExit ? 0.35 : -0.35]}>
+        <boxGeometry args={[2.1, 0.22, 0.16]} />
+        <meshStandardMaterial color={isExit ? '#8bb07c' : '#687d6d'} roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
 export function DioramaWorld() {
   const midLayerRef = useRef<THREE.Group>(null);
   const trackTiesRef = useRef<THREE.InstancedMesh>(null);
@@ -355,22 +463,6 @@ export function DioramaWorld() {
           <meshStandardMaterial color="#67757f" roughness={0.94} transparent opacity={0.88} />
         </mesh>
 
-        {/* Stage 4a: Stone Tunnel Entrance (progress ~0.62 => x ~ 87.3) */}
-        <group position={[87.5, -0.55, 1.5]}>
-          <mesh position={[0, 1.35, 0]}>
-            <boxGeometry args={[5.2, 3.6, 1.2]} />
-            <meshStandardMaterial color="#4e545c" roughness={0.95} />
-          </mesh>
-          <mesh position={[0, 0.75, 0.65]}>
-            <circleGeometry args={[1.45, 20, 0, Math.PI]} />
-            <meshBasicMaterial color="#151922" />
-          </mesh>
-          <mesh position={[0, 0.1, 0.65]}>
-            <planeGeometry args={[2.9, 1.4]} />
-            <meshBasicMaterial color="#151922" />
-          </mesh>
-        </group>
-
         {/* Stage 4b: Lush Pastel Flower Meadow (progress 0.70 - 0.84 => x ~ 98..118) */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
           <meshStandardMaterial color="#96ba84" roughness={0.88} transparent opacity={0.92} />
@@ -397,6 +489,10 @@ export function DioramaWorld() {
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
+
+      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.62) & EXIT INTO FLOWER MEADOW (0.70) === */}
+      <MountainCavePortal anchorProgress={0.62} isExit={false} />
+      <MountainCavePortal anchorProgress={0.7} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
       <mesh position={[0, 1.2, -0.35]}>
