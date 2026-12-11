@@ -100,10 +100,10 @@ function StorybookBackdrop() {
   });
 
   return (
-    <group ref={groupRef} position={[0, 1.45, -16]}>
+    <group ref={groupRef} position={[0, 2.35, -16]}>
       {textures.map((tex, idx) => (
         <mesh key={idx} position={[0, 0, idx * 0.02]}>
-          <planeGeometry args={[42, 20]} />
+          <planeGeometry args={[44, 21]} />
           <meshBasicMaterial
             ref={(el) => {
               matRefs.current[idx] = el;
@@ -148,8 +148,8 @@ function SkyBackdrop() {
   });
 
   return (
-    <mesh position={[0, 1.5, -18.5]}>
-      <planeGeometry args={[68, 26]} />
+    <mesh position={[0, 2.2, -18.5]}>
+      <planeGeometry args={[70, 28]} />
       <shaderMaterial
         ref={matRef}
         uniforms={uniforms}
@@ -495,8 +495,8 @@ export function DioramaWorld() {
       <MountainCavePortal anchorProgress={0.73} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
-      <mesh position={[0, 1.2, -0.35]}>
-        <planeGeometry args={[28, 14]} />
+      <mesh position={[0, 2.1, -0.35]}>
+        <planeGeometry args={[30, 16]} />
         <meshBasicMaterial
           ref={tunnelOverlayMatRef}
           color="#10141d"
@@ -506,8 +506,8 @@ export function DioramaWorld() {
         />
       </mesh>
       {/* Foreground tunnel roof frame above the train */}
-      <mesh position={[0, 2.55, 1.35]}>
-        <planeGeometry args={[28, 4.4]} />
+      <mesh position={[0, 3.65, 1.35]}>
+        <planeGeometry args={[30, 4.4]} />
         <meshBasicMaterial
           ref={tunnelCeilingMatRef}
           color="#141821"

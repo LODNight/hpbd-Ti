@@ -171,13 +171,14 @@ export function computeMemoryTransform(
   const normX = 0.5 - rel * 0.48;
   const x = normX * viewportW;
 
-  // Larger centered newspaper cards gliding cleanly across the upper-middle band above the lowered train
+  // Larger centered newspaper cards gliding cleanly across the middle band (between top dialogue and bottom-edge train)
   const estimatedCardH = Math.min(viewportH * 0.44, 240);
-  const centerTopY = Math.max(10, (viewportH * 0.62 - estimatedCardH) * 0.5);
-  const maxTopY = Math.max(10, viewportH * 0.64 - estimatedCardH);
-  const jitter = ((photo.laneY - 0.18) / 0.16) * Math.min(viewportH * 0.08, 28);
-  const riseOffset = (1 - Math.abs(rel)) * -10 + Math.sin(rel * Math.PI) * 6;
-  const y = Math.min(Math.max(centerTopY + jitter + riseOffset, 8), maxTopY);
+  const minTopY = Math.max(46, viewportH * 0.14);
+  const maxTopY = Math.max(minTopY, viewportH * 0.72 - estimatedCardH);
+  const centerTopY = (minTopY + maxTopY) * 0.5;
+  const jitter = ((photo.laneY - 0.18) / 0.16) * Math.min(viewportH * 0.06, 22);
+  const riseOffset = (1 - Math.abs(rel)) * -8 + Math.sin(rel * Math.PI) * 5;
+  const y = Math.min(Math.max(centerTopY + jitter + riseOffset, minTopY), maxTopY);
 
   const rotateDeg = photo.tiltDeg - rel * 6;
   const scale = 0.88 + (1 - Math.min(Math.abs(rel), 1)) * 0.14;

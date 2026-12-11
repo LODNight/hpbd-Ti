@@ -79,7 +79,7 @@ export function StageScene({ worldSlot, weatherSlot }: StageSceneProps) {
     <div className="absolute inset-0 w-full h-full">
       <Canvas
         dpr={[1, maxDpr]}
-        camera={{ position: [0, 1.12, 11.5], fov: 36, near: 0.1, far: 60 }}
+        camera={{ position: [0, 2.08, 11.5], fov: 36, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           const canvas = gl.domElement;

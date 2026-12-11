@@ -56,7 +56,7 @@ export function FloatingMemories({
   return (
     <div
       aria-label="Kí ức dọc chuyến tàu"
-      className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[66%] overflow-visible"
+      className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[74%] overflow-visible"
     >
       {MEMORY_PHOTOS.map((photo, index) => (
         <button

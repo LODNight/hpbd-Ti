@@ -75,8 +75,8 @@ describe('journeyStore pure math', () => {
       const near = computeMemoryTransform(p, p.appearAt, 844, 390);
       expect(near.visible).toBe(true);
       expect(near.opacity).toBeGreaterThan(0.8);
-      expect(near.y).toBeGreaterThanOrEqual(8);
-      expect(near.y + 170).toBeLessThanOrEqual(390 * 0.66);
+      expect(near.y).toBeGreaterThanOrEqual(46);
+      expect(near.y + 170).toBeLessThanOrEqual(390 * 0.74);
     }
   });
 

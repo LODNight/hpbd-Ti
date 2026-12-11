@@ -22,9 +22,9 @@ export function DialogueBar() {
   return (
     <div
       data-testid="dialogue-bar"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex h-[24%] items-end justify-center px-4 pb-[max(0.6rem,env(safe-area-inset-bottom))] md:px-10 md:pb-5"
+      className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-center px-12 pt-[max(0.55rem,env(safe-area-inset-top))] md:px-16 md:pt-4"
     >
-      <div className="dialogue-glass max-w-2xl rounded-2xl px-4 py-2 text-center md:px-6 md:py-3">
+      <div className="dialogue-glass max-w-2xl rounded-2xl px-4 py-1.5 text-center md:px-6 md:py-2.5">
         <p className="line-clamp-2 text-xs leading-relaxed text-[#2c332e] sm:text-sm md:text-[15px]">
           {beat.text}
         </p>
