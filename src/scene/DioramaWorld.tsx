@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
@@ -131,12 +131,22 @@ function FlowerMeadowPatch({ offsetX }: { offsetX: number }) {
       const seed = Math.sin(i * 12.9898) * 43758.5453;
       const frac = seed - Math.floor(seed);
       const x = offsetX + (i / flowerCount) * 18 - 2;
-      const y = -1.25 + (frac * 0.75);
-      const z = -2.2 - (i % 5) * 0.55;
-      const scale = 0.08 + (i % 4) * 0.035;
+      const y = -0.75 + frac * 0.85;
+      const z = 0.25 + (i % 4) * 0.1;
+      const scale = 0.09 + (i % 4) * 0.035;
       return { x, y, z, scale, color: new THREE.Color(palette[i % palette.length]), phase: i * 0.7 };
     });
   }, [offsetX]);
+
+  useEffect(() => {
+    if (!meshRef.current) return;
+    for (let i = 0; i < flowerCount; i++) {
+      meshRef.current.setColorAt(i, flowers[i].color);
+    }
+    if (meshRef.current.instanceColor) {
+      meshRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [flowers]);
 
   useFrame((state) => {
     if (!meshRef.current) return;
@@ -147,12 +157,8 @@ function FlowerMeadowPatch({ offsetX }: { offsetX: number }) {
       dummy.scale.setScalar(f.scale);
       dummy.updateMatrix();
       meshRef.current.setMatrixAt(i, dummy.matrix);
-      meshRef.current.setColorAt(i, f.color);
     }
     meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) {
-      meshRef.current.instanceColor.needsUpdate = true;
-    }
   });
 
   return (
@@ -236,6 +242,17 @@ export function DioramaWorld() {
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
+  const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+
+  useEffect(() => {
+    return () => {
+      farRidgeGeo.dispose();
+      meadowHillGeo.dispose();
+      cragHillGeo.dispose();
+      flowerHillGeo.dispose();
+    };
+  }, [farRidgeGeo, meadowHillGeo, cragHillGeo, flowerHillGeo]);
+
   useFrame(() => {
     const p = journeyStore.progress;
     const atmo = computeAtmospherePalette(p);
@@ -247,9 +264,12 @@ export function DioramaWorld() {
       midLayerRef.current.position.x = computeParallaxX(p, 0.64);
     }
 
-    // Tunnel darkness vignette around the scene during Stage 4a (0.62 - 0.70)
+    // Tunnel interior darkness sits BEHIND the train (z=-0.35) so train lights glow warmly
     if (tunnelOverlayMatRef.current) {
-      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.76;
+      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.88;
+    }
+    if (tunnelCeilingMatRef.current) {
+      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.92;
     }
 
     // Repeating wooden railway sleepers scrolling at full foreground speed
@@ -353,12 +373,23 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === TUNNEL INTERIOR DARKENING OVERLAY (z = +2.2, only opaque inside Stage 4a tunnel) === */}
-      <mesh position={[0, 1.35, 2.2]}>
+      {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
+      <mesh position={[0, 1.2, -0.35]}>
         <planeGeometry args={[28, 14]} />
         <meshBasicMaterial
           ref={tunnelOverlayMatRef}
-          color="#12161f"
+          color="#10141d"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* Foreground tunnel roof frame above the train */}
+      <mesh position={[0, 2.55, 1.35]}>
+        <planeGeometry args={[28, 4.4]} />
+        <meshBasicMaterial
+          ref={tunnelCeilingMatRef}
+          color="#141821"
           transparent
           opacity={0}
           depthWrite={false}

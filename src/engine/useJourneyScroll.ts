@@ -48,10 +48,14 @@ export function useJourneyScroll(
 
     const onPointerDown = (e: PointerEvent) => {
       if (journeyStore.isLocked) return;
+      if (dragging) return;
+      if (e.button !== 0 && e.button !== undefined && e.button !== -1) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-no-drag]')) return;
+      // Unlock Safari iOS AudioContext synchronously inside a trusted pointerdown gesture
+      onFirstDragRef.current?.();
       dragging = true;
-      activePointerId = e.pointerId;
+      activePointerId = e.pointerId ?? 1;
       lastX = e.clientX;
       try {
         el.setPointerCapture(e.pointerId);
@@ -61,7 +65,7 @@ export function useJourneyScroll(
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging || activePointerId !== e.pointerId || journeyStore.isLocked) return;
+      if (!dragging || activePointerId !== (e.pointerId ?? 1) || journeyStore.isLocked) return;
       const dx = lastX - e.clientX; // dragging left (finger moves right->left) advances journey
       lastX = e.clientX;
       if (Math.abs(dx) < 0.25) return;
@@ -79,7 +83,7 @@ export function useJourneyScroll(
     };
 
     const endDrag = (e: PointerEvent) => {
-      if (activePointerId !== e.pointerId) return;
+      if (activePointerId !== (e.pointerId ?? 1)) return;
       dragging = false;
       activePointerId = null;
     };

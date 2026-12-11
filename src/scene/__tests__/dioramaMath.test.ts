@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeParallaxX } from '../DioramaWorld';
-import { computeLightningFlash } from '../WeatherEffects';
+import { computeLightningFlash, wrapHorizontal } from '../WeatherEffects';
 
 describe('2.5D diorama and weather math', () => {
   it('scrolls deeper parallax layers slower than foreground layers', () => {
@@ -18,5 +18,11 @@ describe('2.5D diorama and weather math', () => {
       expect(flash).toBeGreaterThanOrEqual(0);
       expect(flash).toBeLessThanOrEqual(0.45);
     }
+  });
+
+  it('wraps drifting petal X cleanly inside [-10, 10] even after 100+ seconds', () => {
+    const xAfter100s = wrapHorizontal(-5 - 100 * 1.4, -10, 10);
+    expect(xAfter100s).toBeGreaterThanOrEqual(-10);
+    expect(xAfter100s).toBeLessThanOrEqual(10);
   });
 });

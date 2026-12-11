@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeWheelAngleDelta } from '../Train3D';
+import { computeWheelAngleDelta, computeDoorSlideX } from '../Train3D';
 import { computeStationOffsetX } from '../StationScene';
 
 describe('train and station scene math', () => {
@@ -8,6 +8,11 @@ describe('train and station scene math', () => {
     const delta = computeWheelAngleDelta(0.02, 0.016);
     expect(delta).toBeLessThan(0);
     expect(computeWheelAngleDelta(-0.02, 0.016)).toBeGreaterThan(0);
+  });
+
+  it('keeps Stage 5 door closed over doorway (x=0.02) at 0 and slides open clear at 1', () => {
+    expect(computeDoorSlideX(0)).toBeCloseTo(0.02, 4);
+    expect(computeDoorSlideX(1)).toBeGreaterThan(0.4);
   });
 
   it('positions departure station centered at start and arrival station centered at end', () => {

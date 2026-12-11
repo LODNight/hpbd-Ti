@@ -8,6 +8,11 @@ export function computeWheelAngleDelta(velocity: number, dt: number): number {
   return -velocity * dt * 165;
 }
 
+export function computeDoorSlideX(doorOpenProgress: number): number {
+  const clamped = Math.min(Math.max(Number.isFinite(doorOpenProgress) ? doorOpenProgress : 0, 0), 1);
+  return 0.02 + clamped * 0.42;
+}
+
 const SMOKE_COUNT = 16;
 
 interface SmokePuff {
@@ -21,7 +26,7 @@ interface SmokePuff {
 
 export function Train3D() {
   const trainGroupRef = useRef<THREE.Group>(null);
-  const wheelsRef = useRef<(THREE.Mesh | null)[]>([]);
+  const wheelsRef = useRef<(THREE.Group | null)[]>([]);
   const doorMeshRef = useRef<THREE.Mesh>(null);
   const doorAnchorRef = useRef<THREE.Object3D>(null);
   const doorGlowRef = useRef<THREE.PointLight>(null);
@@ -35,8 +40,8 @@ export function Train3D() {
   const puffs = useMemo<SmokePuff[]>(
     () =>
       Array.from({ length: SMOKE_COUNT }, (_, i) => ({
-        x: 0,
-        y: 0,
+        x: 2.08,
+        y: 1.24,
         z: 0,
         age: (i / SMOKE_COUNT) * 2.2,
         life: 1.8 + (i % 4) * 0.28,
@@ -69,7 +74,7 @@ export function Train3D() {
     // Stage 5 sliding carriage door + warm interior glow
     const doorOpen = journeyStore.doorOpenProgress;
     if (doorMeshRef.current) {
-      doorMeshRef.current.position.x = -0.35 + doorOpen * 0.44;
+      doorMeshRef.current.position.x = computeDoorSlideX(doorOpen);
     }
     if (doorGlowRef.current) {
       doorGlowRef.current.intensity = doorOpen * 3.2;
@@ -229,16 +234,16 @@ export function Train3D() {
           <meshStandardMaterial color="#b46b57" roughness={0.65} />
         </mesh>
         {/* Left & Right glowing passenger windows */}
-        <mesh position={[-0.58, 0.86, 0.366]}>
-          <planeGeometry args={[0.42, 0.34]} />
+        <mesh position={[-0.64, 0.86, 0.366]}>
+          <planeGeometry args={[0.36, 0.34]} />
           <meshStandardMaterial
             color="#ffeaaf"
             emissive="#ffc96b"
             emissiveIntensity={1.1}
           />
         </mesh>
-        <mesh position={[0.58, 0.86, 0.366]}>
-          <planeGeometry args={[0.42, 0.34]} />
+        <mesh position={[0.68, 0.86, 0.366]}>
+          <planeGeometry args={[0.34, 0.34]} />
           <meshStandardMaterial
             color="#ffeaaf"
             emissive="#ffc96b"
@@ -266,8 +271,8 @@ export function Train3D() {
           distance={4.5}
           decay={2}
         />
-        {/* Sliding door leaf (slides right as doorOpenProgress 0 -> 1) */}
-        <mesh ref={doorMeshRef} position={[-0.35, 0.76, 0.376]}>
+        {/* Sliding door leaf (starts closed at x=0.02, slides right to x=0.44 as doorOpenProgress 0 -> 1) */}
+        <mesh ref={doorMeshRef} position={[0.02, 0.76, 0.376]}>
           <boxGeometry args={[0.44, 0.74, 0.03]} />
           <meshStandardMaterial color="#7d5c48" roughness={0.65} />
         </mesh>
@@ -307,20 +312,29 @@ export function Train3D() {
         ))}
       </group>
 
-      {/* === ROTATING WHEELS === */}
-      {wheelPositions.map((pos, idx) => (
-        <mesh
-          key={idx}
-          ref={(el) => {
-            wheelsRef.current[idx] = el;
-          }}
-          position={pos}
-          rotation={[Math.PI / 2, 0, 0]}
-        >
-          <cylinderGeometry args={[idx === 2 ? 0.26 : 0.21, idx === 2 ? 0.26 : 0.21, 0.08, 12]} />
-          <meshStandardMaterial color="#3a332f" roughness={0.65} />
-        </mesh>
-      ))}
+      {/* === ROTATING WHEELS (group rotates around Z axle without Euler wobble) === */}
+      {wheelPositions.map((pos, idx) => {
+        const radius = idx === 2 ? 0.26 : 0.21;
+        return (
+          <group
+            key={idx}
+            ref={(el) => {
+              wheelsRef.current[idx] = el;
+            }}
+            position={pos}
+          >
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[radius, radius, 0.08, 12]} />
+              <meshStandardMaterial color="#3a332f" roughness={0.65} />
+            </mesh>
+            {/* Brass spoke bar so rotation is crisp and visible */}
+            <mesh position={[0, 0, 0.045]}>
+              <boxGeometry args={[radius * 1.45, 0.045, 0.015]} />
+              <meshStandardMaterial color="#d4b06a" roughness={0.4} />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* === SOFT INSTANCED STEAM PUFFS === */}
       <instancedMesh ref={smokeRef} args={[undefined, undefined, SMOKE_COUNT]}>

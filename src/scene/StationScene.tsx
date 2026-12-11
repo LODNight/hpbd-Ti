@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
@@ -22,7 +22,7 @@ function createSignTexture(title: string, subtitle: string, darkTheme: boolean):
     ctx.strokeRect(10, 10, 492, 140);
 
     ctx.fillStyle = darkTheme ? '#f6d89c' : '#2c332e';
-    ctx.font = '600 40px Georgia, serif';
+    ctx.font = darkTheme ? '600 32px Georgia, serif' : '600 38px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, 256, 68);
@@ -56,6 +56,12 @@ function StationBuilding({
     () => createSignTexture(title, subtitle, isArrival),
     [title, subtitle, isArrival]
   );
+
+  useEffect(() => {
+    return () => {
+      signTexture.dispose();
+    };
+  }, [signTexture]);
 
   useFrame(() => {
     const p = journeyStore.progress;

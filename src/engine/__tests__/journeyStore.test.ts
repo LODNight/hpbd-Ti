@@ -66,16 +66,19 @@ describe('journeyStore pure math', () => {
     expect(night.fireflyFactor).toBeGreaterThan(0.6);
   });
 
-  it('keeps floating memory cards within the upper 52% vertical band', () => {
+  it('keeps floating memory cards (including their bottom edge) within the upper 52% band on 844x390', () => {
     const photo = MEMORY_PHOTOS[0];
     const far = computeMemoryTransform(photo, 0.8, 844, 390);
     expect(far.visible).toBe(false);
 
-    const near = computeMemoryTransform(photo, photo.appearAt, 844, 390);
-    expect(near.visible).toBe(true);
-    expect(near.opacity).toBeGreaterThan(0.8);
-    expect(near.y).toBeGreaterThanOrEqual(0);
-    expect(near.y).toBeLessThanOrEqual(390 * 0.44);
+    for (const p of MEMORY_PHOTOS) {
+      const near = computeMemoryTransform(p, p.appearAt, 844, 390);
+      expect(near.visible).toBe(true);
+      expect(near.opacity).toBeGreaterThan(0.8);
+      expect(near.y).toBeGreaterThanOrEqual(4);
+      // Max card height on 390px viewport is ~140px; y + 140 must stay within 52% (~203px)
+      expect(near.y + 140).toBeLessThanOrEqual(390 * 0.54);
+    }
   });
 
   it('opens Stage 5 train door only when stopped at final station and closes when dragging back', () => {

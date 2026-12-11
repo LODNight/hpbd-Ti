@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
@@ -8,31 +8,31 @@ import { DioramaWorld } from './DioramaWorld';
 import { WeatherEffects } from './WeatherEffects';
 
 function SceneLighting() {
-  const [ambientRef, setAmbientRef] = useState<THREE.AmbientLight | null>(null);
-  const [dirRef, setDirRef] = useState<THREE.DirectionalLight | null>(null);
-  const tempColor = new THREE.Color();
+  const ambientRef = useRef<THREE.AmbientLight>(null);
+  const dirRef = useRef<THREE.DirectionalLight>(null);
+  const tempColorRef = useRef(new THREE.Color());
 
   useFrame(({ scene }) => {
     const atmo = computeAtmospherePalette(journeyStore.progress);
-    const dim = 1 - atmo.tunnelDarkness * 0.75;
-    if (ambientRef) {
-      ambientRef.intensity = (0.55 + atmo.lightIntensity * 0.35) * dim;
+    const dim = 1 - atmo.tunnelDarkness * 0.72;
+    if (ambientRef.current) {
+      ambientRef.current.intensity = (0.55 + atmo.lightIntensity * 0.35) * dim;
     }
-    if (dirRef) {
-      dirRef.intensity = atmo.lightIntensity * 0.9 * dim;
+    if (dirRef.current) {
+      dirRef.current.intensity = atmo.lightIntensity * 0.9 * dim;
     }
     if (scene.fog instanceof THREE.Fog) {
-      tempColor.set(atmo.fogColor);
-      scene.fog.color.copy(tempColor);
+      tempColorRef.current.set(atmo.fogColor);
+      scene.fog.color.copy(tempColorRef.current);
     }
   });
 
   return (
     <>
       <fog attach="fog" args={['#efeae0', 14, 34]} />
-      <ambientLight ref={setAmbientRef} intensity={0.85} color="#fff7ec" />
+      <ambientLight ref={ambientRef} intensity={0.85} color="#fff7ec" />
       <directionalLight
-        ref={setDirRef}
+        ref={dirRef}
         position={[6, 10, 8]}
         intensity={1.1}
         color="#fff2dc"
@@ -62,10 +62,15 @@ export function StageScene({ worldSlot, weatherSlot }: StageSceneProps) {
 
   if (contextLost) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-[#eef3ee] text-[#2c332e] p-6 text-center">
-        <p className="text-sm">
-          Trình duyệt vừa tạm nghỉ đồ họa 3D. Chạm để tải lại chuyến tàu nhé.
-        </p>
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#eef3ee] p-6 text-center text-[#2c332e]">
+        <p className="text-sm">Trình duyệt vừa tạm nghỉ đồ họa 3D.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-full bg-[#4e6b5b] px-4 py-1.5 text-xs font-medium text-[#faf6ef]"
+        >
+          Chạm để tải lại chuyến tàu
+        </button>
       </div>
     );
   }
@@ -74,13 +79,19 @@ export function StageScene({ worldSlot, weatherSlot }: StageSceneProps) {
     <div className="absolute inset-0 w-full h-full">
       <Canvas
         dpr={[1, maxDpr]}
-        camera={{ position: [0, 1.35, 11.5], fov: 36, near: 0.1, far: 60 }}
+        camera={{ position: [0, 0.62, 11.5], fov: 36, near: 0.1, far: 60 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
-          gl.domElement.addEventListener('webglcontextlost', (e) => {
+          const canvas = gl.domElement;
+          const onLost = (e: Event) => {
             e.preventDefault();
             setContextLost(true);
-          });
+          };
+          const onRestored = () => {
+            setContextLost(false);
+          };
+          canvas.addEventListener('webglcontextlost', onLost);
+          canvas.addEventListener('webglcontextrestored', onRestored);
         }}
       >
         <SceneLighting />

@@ -84,7 +84,7 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
               damping: 16,
               mass: 0.9,
             }}
-            className="paper-card relative max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#d9ceb8] px-6 py-5 text-center text-[#2c332e] md:px-9 md:py-7"
+            className="paper-card relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#d9ceb8] px-5 py-3.5 text-center text-[#2c332e] md:px-9 md:py-6"
           >
             <button
               type="button"
@@ -98,12 +98,12 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
             <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#7a6850]">
               {ENDING_WISH.eyebrow}
             </p>
-            <h2 className="font-serif-story mt-1.5 text-xl font-medium text-[#2c332e] md:text-2xl">
+            <h2 className="font-serif-story mt-1 text-lg font-medium text-[#2c332e] md:text-2xl">
               {ENDING_WISH.title}
             </h2>
-            <div className="mx-auto my-3 h-px w-12 bg-[#cbbda5]" />
+            <div className="mx-auto my-2 h-px w-12 bg-[#cbbda5]" />
 
-            <div className="space-y-2.5 text-left text-xs leading-relaxed text-[#3c453f] sm:text-sm md:text-[15px]">
+            <div className="space-y-1.5 text-left text-xs leading-relaxed text-[#3c453f] sm:text-[13px] md:space-y-2.5 md:text-[15px]">
               {indexedLines.map((words, lineIdx) => (
                 <p key={lineIdx} className="leading-relaxed">
                   {words.map(({ word, idx }) => (

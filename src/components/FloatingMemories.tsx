@@ -3,9 +3,9 @@ import { MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
 import { computeMemoryTransform, journeyStore } from '../engine/journeyStore';
 
 const CARD_SIZES: Record<MemoryPhoto['aspect'], string> = {
-  portrait: 'w-[104px] sm:w-[132px] md:w-[168px]',
-  landscape: 'w-[144px] sm:w-[178px] md:w-[224px]',
-  square: 'w-[116px] sm:w-[146px] md:w-[184px]',
+  portrait: 'w-[clamp(74px,20dvh,148px)]',
+  landscape: 'w-[clamp(112px,31dvh,210px)]',
+  square: 'w-[clamp(88px,24dvh,166px)]',
 };
 
 const IMG_ASPECT: Record<MemoryPhoto['aspect'], string> = {

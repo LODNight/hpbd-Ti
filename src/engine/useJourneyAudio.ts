@@ -35,6 +35,7 @@ export function useJourneyAudio(): {
   const rainGainRef = useRef<GainNode | null>(null);
   const synthTimerRef = useRef<number | null>(null);
   const startedRef = useRef(false);
+  const unmountedRef = useRef(false);
 
   const startGentleSynthFallback = useCallback((ctx: AudioContext, dest: AudioNode) => {
     // Gentle Cmaj7 / Am7 / Fmaj7 / G6 music-box arpeggio (pentatonic-warm)
@@ -127,14 +128,20 @@ export function useJourneyAudio(): {
       rainGain.connect(master);
       rainSrc.start();
 
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+
       // Try loading user's custom BGM MP3; fall back cleanly to gentle synth if absent
       fetch(AUDIO_CONFIG.bgmSrc)
         .then((res) => {
-          if (!res.ok) throw new Error('No custom BGM');
+          const ct = res.headers.get('content-type') || '';
+          if (!res.ok || !ct.startsWith('audio/')) throw new Error('No custom BGM');
           return res.arrayBuffer();
         })
         .then((buf) => ctx.decodeAudioData(buf))
         .then((decoded) => {
+          if (unmountedRef.current || ctx.state === 'closed') return;
           const bgmSource = ctx.createBufferSource();
           bgmSource.buffer = decoded;
           bgmSource.loop = true;
@@ -142,6 +149,7 @@ export function useJourneyAudio(): {
           bgmSource.start();
         })
         .catch(() => {
+          if (unmountedRef.current || ctx.state === 'closed') return;
           startGentleSynthFallback(ctx, musicGain);
         });
     } catch {
@@ -150,6 +158,9 @@ export function useJourneyAudio(): {
   }, [startGentleSynthFallback]);
 
   const toggleMute = useCallback(() => {
+    if (ctxRef.current?.state === 'suspended') {
+      void ctxRef.current.resume().catch(() => {});
+    }
     setIsMuted((prev) => {
       const next = !prev;
       isMutedRef.current = next;
@@ -176,6 +187,7 @@ export function useJourneyAudio(): {
     };
     rafId = requestAnimationFrame(syncAudio);
     return () => {
+      unmountedRef.current = true;
       cancelAnimationFrame(rafId);
       if (synthTimerRef.current !== null) {
         clearInterval(synthTimerRef.current);

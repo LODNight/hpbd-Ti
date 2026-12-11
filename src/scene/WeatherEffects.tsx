@@ -3,6 +3,11 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 
+export function wrapHorizontal(value: number, min: number, max: number): number {
+  const span = max - min;
+  return ((((value - min) % span) + span) % span) + min;
+}
+
 /**
  * Tính độ sáng tia chớp dịu ở Chặng 3 (tối đa 0.45 để không gây chói mắt).
  */
@@ -135,7 +140,7 @@ export function WeatherEffects() {
       if (visible) {
         for (let i = 0; i < PETAL_COUNT; i++) {
           const p = petalSeeds[i];
-          const px = ((p.x - t * p.speed + 10) % 20) - 10;
+          const px = wrapHorizontal(p.x - t * p.speed, -10, 10);
           const py = p.y + Math.sin(t * 1.4 + p.phase) * 0.45;
           dummy.position.set(px, py, p.z);
           dummy.rotation.set(t + p.phase, t * 0.7, p.phase);

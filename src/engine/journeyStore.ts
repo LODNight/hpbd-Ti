@@ -171,10 +171,13 @@ export function computeMemoryTransform(
   const normX = 0.5 - rel * 0.48;
   const x = normX * viewportW;
 
-  // Newspaper-like rising gentle arc, clamped strictly inside upper 44% of viewportH
-  const baseY = photo.laneY * viewportH;
-  const riseOffset = (1 - Math.abs(rel)) * -14 + Math.sin(rel * Math.PI) * 8;
-  const y = Math.min(Math.max(baseY + riseOffset, 8), viewportH * 0.44);
+  // Newspaper-like rising gentle arc, keeping card bottom strictly inside upper 52% band
+  const estimatedCardH = Math.min(viewportH * 0.36, 190);
+  const maxTopY = Math.max(8, viewportH * 0.51 - estimatedCardH);
+  const scaledLaneY = (photo.laneY - 0.08) / 0.34; // normalize [0.08..0.42] -> [0..1]
+  const baseY = 8 + Math.min(Math.max(scaledLaneY, 0), 1) * Math.max(maxTopY - 8, 0);
+  const riseOffset = (1 - Math.abs(rel)) * -8 + Math.sin(rel * Math.PI) * 5;
+  const y = Math.min(Math.max(baseY + riseOffset, 6), maxTopY);
 
   const rotateDeg = photo.tiltDeg - rel * 6;
   const scale = 0.88 + (1 - Math.min(Math.abs(rel), 1)) * 0.14;
