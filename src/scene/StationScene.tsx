@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 
-const STATION_WORLD_SPAN = 110;
+const STATION_WORLD_SPAN = 220;
 
 export function computeStationOffsetX(progress: number, anchorProgress: number): number {
   return (anchorProgress - progress) * STATION_WORLD_SPAN;

@@ -3,7 +3,15 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 
-export const WORLD_SPAN = 110;
+export const WORLD_SPAN = 220;
+
+export const STAGE_BACKDROP_URLS = [
+  '/backgrounds/stage-1-meadow.jpg',
+  '/backgrounds/stage-2-mountains.jpg',
+  '/backgrounds/stage-3-storm.jpg',
+  '/backgrounds/stage-4-flowers.jpg',
+  '/backgrounds/stage-5-night.jpg',
+] as const;
 
 export function computeParallaxX(
   progress: number,
@@ -13,7 +21,31 @@ export function computeParallaxX(
   return -progress * worldSpan * depthFactor;
 }
 
-function createMountainShape(peaks: [number, number][], baseY = -3): THREE.Shape {
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Tính trọng số crossfade mượt [0..1] cho 5 bức phông nền hội họa theo tiến độ `progress`.
+ */
+export function computeBackdropWeights(progress: number): [number, number, number, number, number] {
+  const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
+  const t12 = smoothstep(0.24, 0.31, p); // meadow -> mountains
+  const t23 = smoothstep(0.43, 0.5, p); // mountains -> storm
+  const t34 = smoothstep(0.65, 0.71, p); // storm -> flower meadow (hidden inside dark tunnel!)
+  const t45 = smoothstep(0.82, 0.9, p); // flower meadow -> starry night
+
+  const w1 = 1 - t12;
+  const w2 = t12 * (1 - t23);
+  const w3 = t23 * (1 - t34);
+  const w4 = t34 * (1 - t45);
+  const w5 = t45;
+
+  return [w1, w2, w3, w4, w5];
+}
+
+function createMountainShape(peaks: [number, number][], baseY = -3.5): THREE.Shape {
   const shape = new THREE.Shape();
   shape.moveTo(peaks[0][0], baseY);
   for (const [x, y] of peaks) {
@@ -22,6 +54,70 @@ function createMountainShape(peaks: [number, number][], baseY = -3): THREE.Shape
   shape.lineTo(peaks[peaks.length - 1][0], baseY);
   shape.closePath();
   return shape;
+}
+
+/**
+ * Lớp phông nền hội họa 5 chặng (Nano Banana) kết hợp parallax nhẹ + crossfade mượt
+ * đặt phía trước lớp trời gradient để tạo chiều sâu sách nổi 2.5D.
+ */
+function StorybookBackdrop() {
+  const groupRef = useRef<THREE.Group>(null);
+  const matRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+
+  const textures = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    return STAGE_BACKDROP_URLS.map((url) => {
+      const tex = loader.load(url);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      return tex;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const tex of textures) {
+        tex.dispose();
+      }
+    };
+  }, [textures]);
+
+  useFrame(() => {
+    const p = journeyStore.progress;
+    const weights = computeBackdropWeights(p);
+    if (groupRef.current) {
+      // Subtle horizontal panoramic drift across the journey without ever exposing edges
+      groupRef.current.position.x = (0.5 - p) * 5.5;
+    }
+    for (let i = 0; i < 5; i++) {
+      const mat = matRefs.current[i];
+      if (!mat) continue;
+      const w = weights[i];
+      mat.opacity = w;
+      mat.visible = w > 0.005;
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[0, 1.45, -16]}>
+      {textures.map((tex, idx) => (
+        <mesh key={idx} position={[0, 0, idx * 0.02]}>
+          <planeGeometry args={[42, 20]} />
+          <meshBasicMaterial
+            ref={(el) => {
+              matRefs.current[idx] = el;
+            }}
+            map={tex}
+            transparent
+            opacity={idx === 0 ? 1 : 0}
+            depthWrite={false}
+            fog={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 function SkyBackdrop() {
@@ -52,8 +148,8 @@ function SkyBackdrop() {
   });
 
   return (
-    <mesh position={[0, 1.5, -18]}>
-      <planeGeometry args={[64, 24]} />
+    <mesh position={[0, 1.5, -18.5]}>
+      <planeGeometry args={[68, 26]} />
       <shaderMaterial
         ref={matRef}
         uniforms={uniforms}
@@ -72,20 +168,8 @@ function SkyBackdrop() {
           uniform float uTime;
           varying vec2 vUv;
 
-          float hash(vec2 p) {
-            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-          }
-
           void main() {
             vec3 col = mix(uBottom, uTop, smoothstep(0.1, 0.92, vUv.y));
-            if (uNight > 0.15 && vUv.y > 0.35) {
-              vec2 grid = floor(vUv * vec2(70.0, 32.0));
-              float rnd = hash(grid);
-              if (rnd > 0.965) {
-                float twinkle = 0.55 + 0.45 * sin(uTime * 2.2 + rnd * 40.0);
-                col += vec3(1.0, 0.95, 0.82) * twinkle * uNight * 0.7;
-              }
-            }
             gl_FragColor = vec4(col, 1.0);
           }
         `}
@@ -97,22 +181,18 @@ function SkyBackdrop() {
 function Hut({ position }: { position: [number, number, number] }) {
   return (
     <group position={position}>
-      {/* Cabin wall */}
       <mesh position={[0, 0.36, 0]}>
         <boxGeometry args={[0.92, 0.72, 0.52]} />
         <meshStandardMaterial color="#efe3cf" roughness={0.85} />
       </mesh>
-      {/* Warm roof */}
       <mesh position={[0, 0.92, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[0.78, 0.56, 4]} />
         <meshStandardMaterial color="#b9755e" roughness={0.8} />
       </mesh>
-      {/* Door */}
       <mesh position={[0, 0.22, 0.27]}>
         <planeGeometry args={[0.22, 0.4]} />
         <meshStandardMaterial color="#6e5445" roughness={0.9} />
       </mesh>
-      {/* Tiny warm window */}
       <mesh position={[0.26, 0.44, 0.27]}>
         <planeGeometry args={[0.16, 0.16]} />
         <meshStandardMaterial color="#ffe8ad" emissive="#ffd170" emissiveIntensity={0.65} />
@@ -121,8 +201,8 @@ function Hut({ position }: { position: [number, number, number] }) {
   );
 }
 
-function FlowerMeadowPatch({ offsetX }: { offsetX: number }) {
-  const flowerCount = 90;
+function FlowerMeadowPatch({ offsetX, spanX = 32 }: { offsetX: number; spanX?: number }) {
+  const flowerCount = 130;
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const flowers = useMemo(() => {
@@ -130,13 +210,13 @@ function FlowerMeadowPatch({ offsetX }: { offsetX: number }) {
     return Array.from({ length: flowerCount }, (_, i) => {
       const seed = Math.sin(i * 12.9898) * 43758.5453;
       const frac = seed - Math.floor(seed);
-      const x = offsetX + (i / flowerCount) * 18 - 2;
-      const y = -0.75 + frac * 0.85;
+      const x = offsetX + (i / flowerCount) * spanX - 2;
+      const y = -0.82 + frac * 0.85;
       const z = 0.25 + (i % 4) * 0.1;
-      const scale = 0.09 + (i % 4) * 0.035;
+      const scale = 0.085 + (i % 4) * 0.035;
       return { x, y, z, scale, color: new THREE.Color(palette[i % palette.length]), phase: i * 0.7 };
     });
-  }, [offsetX]);
+  }, [offsetX, spanX]);
 
   useEffect(() => {
     if (!meshRef.current) return;
@@ -170,106 +250,75 @@ function FlowerMeadowPatch({ offsetX }: { offsetX: number }) {
 }
 
 export function DioramaWorld() {
-  const farMountainsRef = useRef<THREE.Group>(null);
   const midLayerRef = useRef<THREE.Group>(null);
   const trackTiesRef = useRef<THREE.InstancedMesh>(null);
   const tunnelOverlayMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const TIE_COUNT = 56;
 
-  // Far mountain ridge silhouette spanning the whole parallax width
-  const farRidgeGeo = useMemo(() => {
-    const peaks: [number, number][] = [
-      [-16, 0.2],
-      [-8, 2.3],
-      [-2, 1.0],
-      [4, 2.9],
-      [10, 1.5],
-      [15, 3.8], // Stage 2 denser tall peaks
-      [19, 2.2],
-      [23, 4.4],
-      [27, 2.5],
-      [31, 4.1],
-      [36, 2.6], // Stage 3 storm peaks
-      [41, 3.6],
-      [46, 1.6],
-      [52, 2.3], // Stage 4b flower meadow distant hills
-      [59, 1.4],
-      [66, 2.1],
-      [74, 0.8],
-    ];
-    return new THREE.ShapeGeometry(createMountainShape(peaks, -3.5));
-  }, []);
-
-  // Midground rolling meadow + rocky crags + flower hills
+  // Midground pop-up hills scaled cleanly for WORLD_SPAN = 220 (depthFactor = 0.64 => 140.8 units total)
   const meadowHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [-12, -0.8],
-      [-4, 0.15],
-      [4, -0.35],
-      [11, 0.3],
-      [18, -0.45],
-      [24, -0.9],
+      [-14, -0.9],
+      [-2, -0.25],
+      [10, -0.55],
+      [22, -0.15],
+      [34, -0.5],
+      [44, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
   const cragHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [17, -1.0],
-      [21, 1.5],
-      [24, 0.45],
-      [27, 2.2],
-      [30, 0.7],
-      [33, 1.9],
-      [37, 0.6],
-      [41, 1.4],
-      [45, -1.0],
+      [36, -1.0],
+      [44, 0.85],
+      [52, 0.1],
+      [60, 1.35],
+      [68, 0.3],
+      [76, 1.1],
+      [84, 0.25],
+      [90, -1.0],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
   const flowerHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [44, -1.0],
-      [49, 0.35],
-      [54, -0.15],
-      [60, 0.45],
-      [66, -0.1],
-      [73, -0.85],
+      [92, -1.0],
+      [100, -0.1],
+      [108, -0.45],
+      [116, -0.05],
+      [124, -0.35],
+      [134, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
-
   useEffect(() => {
     return () => {
-      farRidgeGeo.dispose();
       meadowHillGeo.dispose();
       cragHillGeo.dispose();
       flowerHillGeo.dispose();
     };
-  }, [farRidgeGeo, meadowHillGeo, cragHillGeo, flowerHillGeo]);
+  }, [meadowHillGeo, cragHillGeo, flowerHillGeo]);
 
   useFrame(() => {
     const p = journeyStore.progress;
     const atmo = computeAtmospherePalette(p);
 
-    if (farMountainsRef.current) {
-      farMountainsRef.current.position.x = computeParallaxX(p, 0.32);
-    }
     if (midLayerRef.current) {
       midLayerRef.current.position.x = computeParallaxX(p, 0.64);
     }
 
     // Tunnel interior darkness sits BEHIND the train (z=-0.35) so train lights glow warmly
     if (tunnelOverlayMatRef.current) {
-      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.88;
+      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.9;
     }
     if (tunnelCeilingMatRef.current) {
-      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.92;
+      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
     }
 
     // Repeating wooden railway sleepers scrolling at full foreground speed
@@ -289,74 +338,50 @@ export function DioramaWorld() {
   return (
     <group>
       <SkyBackdrop />
+      <StorybookBackdrop />
 
-      {/* === FAR PARALLAX LAYER (z = -11): Distant misty mountains & paper clouds === */}
-      <group ref={farMountainsRef} position={[0, -0.6, -11]}>
-        <mesh geometry={farRidgeGeo}>
-          <meshStandardMaterial color="#9eb3b9" roughness={0.95} />
-        </mesh>
-        {/* Soft paper clouds */}
-        {[-3, 6, 14, 24, 34, 48, 57].map((cx, i) => (
-          <group key={i} position={[cx, 3.1 + (i % 3) * 0.55, 0.4]}>
-            <mesh>
-              <circleGeometry args={[0.75, 16]} />
-              <meshBasicMaterial color="#fbf8f2" transparent opacity={0.78} />
-            </mesh>
-            <mesh position={[0.65, -0.1, 0]}>
-              <circleGeometry args={[0.55, 16]} />
-              <meshBasicMaterial color="#fbf8f2" transparent opacity={0.78} />
-            </mesh>
-            <mesh position={[-0.6, -0.12, 0]}>
-              <circleGeometry args={[0.52, 16]} />
-              <meshBasicMaterial color="#fbf8f2" transparent opacity={0.78} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* === MIDGROUND POP-UP LAYER (z = -5.5): Meadow + Huts, Crags, Tunnel Portal, Flower Meadow === */}
-      <group ref={midLayerRef} position={[0, -0.6, -5.5]}>
-        {/* Stage 1: Wide gentle grass meadow & little huts */}
+      {/* === MIDGROUND POP-UP LAYER (z = -5.5): Translucent depth accents layered over painted backdrops === */}
+      <group ref={midLayerRef} position={[0, -0.65, -5.5]}>
+        {/* Stage 1: Low rolling foreground meadow & cozy wooden huts */}
         <mesh geometry={meadowHillGeo} position={[0, 0, 0]}>
-          <meshStandardMaterial color="#8eb084" roughness={0.9} />
+          <meshStandardMaterial color="#87aa7e" roughness={0.92} transparent opacity={0.92} />
         </mesh>
-        <Hut position={[6.5, -0.52, 0.6]} />
-        <Hut position={[12.8, -0.22, 0.5]} />
-        <Hut position={[16.2, -0.58, 0.7]} />
+        <Hut position={[11, -0.65, 0.6]} />
+        <Hut position={[23, -0.45, 0.5]} />
+        <Hut position={[34, -0.62, 0.7]} />
 
-        {/* Stage 2 & 3: Dense rocky mountains */}
+        {/* Stage 2 & 3: Low foreground rocky crags */}
         <mesh geometry={cragHillGeo} position={[0, 0, 0.2]}>
-          <meshStandardMaterial color="#6e7c85" roughness={0.92} />
+          <meshStandardMaterial color="#67757f" roughness={0.94} transparent opacity={0.88} />
         </mesh>
 
-        {/* Stage 4a: Stone Tunnel Entrance & Exit Portals (progress ~0.62 -> 0.70 => x ~ 43.6 .. 49.3) */}
-        <group position={[43.8, -0.55, 1.5]}>
+        {/* Stage 4a: Stone Tunnel Entrance (progress ~0.62 => x ~ 87.3) */}
+        <group position={[87.5, -0.55, 1.5]}>
           <mesh position={[0, 1.35, 0]}>
-            <boxGeometry args={[4.4, 3.4, 1.2]} />
+            <boxGeometry args={[5.2, 3.6, 1.2]} />
             <meshStandardMaterial color="#4e545c" roughness={0.95} />
           </mesh>
-          {/* Dark arched tunnel mouth */}
           <mesh position={[0, 0.75, 0.65]}>
-            <circleGeometry args={[1.35, 20, 0, Math.PI]} />
-            <meshBasicMaterial color="#181c24" />
+            <circleGeometry args={[1.45, 20, 0, Math.PI]} />
+            <meshBasicMaterial color="#151922" />
           </mesh>
           <mesh position={[0, 0.1, 0.65]}>
-            <planeGeometry args={[2.7, 1.35]} />
-            <meshBasicMaterial color="#181c24" />
+            <planeGeometry args={[2.9, 1.4]} />
+            <meshBasicMaterial color="#151922" />
           </mesh>
         </group>
 
-        {/* Stage 4b: Lush Pastel Flower Meadow */}
+        {/* Stage 4b: Lush Pastel Flower Meadow (progress 0.70 - 0.84 => x ~ 98..118) */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
-          <meshStandardMaterial color="#9ec18c" roughness={0.88} />
+          <meshStandardMaterial color="#96ba84" roughness={0.88} transparent opacity={0.92} />
         </mesh>
-        <FlowerMeadowPatch offsetX={48} />
+        <FlowerMeadowPatch offsetX={96} spanX={34} />
       </group>
 
       {/* === FOREGROUND GROUND & RAILWAY TRACK === */}
       <mesh position={[0, -2.05, 0.1]}>
         <planeGeometry args={[40, 1.85]} />
-        <meshStandardMaterial color="#6d7c66" roughness={0.95} />
+        <meshStandardMaterial color="#687862" roughness={0.95} />
       </mesh>
       {/* Steel Rails */}
       <mesh position={[0, -1.11, 0.68]}>

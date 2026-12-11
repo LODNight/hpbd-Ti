@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeParallaxX } from '../DioramaWorld';
+import { computeParallaxX, computeBackdropWeights } from '../DioramaWorld';
 import { computeLightningFlash, wrapHorizontal } from '../WeatherEffects';
 
 describe('2.5D diorama and weather math', () => {
@@ -9,6 +9,20 @@ describe('2.5D diorama and weather math', () => {
     const nearX = computeParallaxX(0.5, 1.0);
     expect(Math.abs(farX)).toBeLessThan(Math.abs(midX));
     expect(Math.abs(midX)).toBeLessThan(Math.abs(nearX));
+  });
+
+  it('crossfades the 5 storybook backdrops smoothly and sums weights to 1', () => {
+    const samples = [0, 0.15, 0.275, 0.38, 0.55, 0.68, 0.78, 0.95, 1];
+    for (const p of samples) {
+      const weights = computeBackdropWeights(p);
+      const sum = weights.reduce((a, b) => a + b, 0);
+      expect(sum).toBeCloseTo(1, 5);
+    }
+    expect(computeBackdropWeights(0.1)[0]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.38)[1]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.55)[2]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.76)[3]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.95)[4]).toBeCloseTo(1, 5);
   });
 
   it('keeps storm lightning gentle (<= 0.45) and silent outside storm stage', () => {
