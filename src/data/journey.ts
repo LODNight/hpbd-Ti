@@ -5,7 +5,8 @@ export type StageId =
   | 'meadow'
   | 'mountains'
   | 'storm'
-  | 'tunnel-flowers'
+  | 'tunnel'
+  | 'flowers'
   | 'station-end';
 
 export interface StageConfig {
@@ -59,7 +60,8 @@ export const JOURNEY_STAGES: StageConfig[] = [
   { id: 'meadow', name: 'Cánh Đồng Cỏ', start: 0.03, end: 0.22, accentHex: '#73956f' },
   { id: 'mountains', name: 'Hẻm Núi Cát Bụi', start: 0.22, end: 0.4, accentHex: '#b38361' },
   { id: 'storm', name: 'Biển Lặng & Giông Bão', start: 0.4, end: 0.58, accentHex: '#4f6d82' },
-  { id: 'tunnel-flowers', name: 'Đường Hầm & Thảo Nguyên Hoa', start: 0.58, end: 0.88, accentHex: '#c8848c' },
+  { id: 'tunnel', name: 'Đường Hầm Vách Núi', start: 0.58, end: 0.68, accentHex: '#9e8a6c' },
+  { id: 'flowers', name: 'Thảo Nguyên Hoa', start: 0.68, end: 0.88, accentHex: '#c8848c' },
   { id: 'station-end', name: 'Nhà Ga Điểm Cuối', start: 0.88, end: 1.0, accentHex: '#c99b5b' },
 ];
 
@@ -108,25 +110,25 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   },
   {
     id: 'b-08',
-    stageId: 'tunnel-flowers',
+    stageId: 'tunnel',
     at: 0.585,
     text: 'Tàu chui vào đường hầm sâu trong vách núi — một khoảng lặng ấm áp với ánh đèn toa tàu.',
   },
   {
     id: 'b-08b',
-    stageId: 'tunnel-flowers',
+    stageId: 'tunnel',
     at: 0.625,
     text: 'Giữa không gian tĩnh lặng ấy, từng khoảnh khắc đáng nhớ lại nhẹ nhàng hiện lên trước mắt.',
   },
   {
     id: 'b-09',
-    stageId: 'tunnel-flowers',
+    stageId: 'flowers',
     at: 0.69,
     text: 'Ánh sáng ùa tới… chuyến tàu lướt ra giữa một thảo nguyên hoa bạt ngàn rực rỡ.',
   },
   {
     id: 'b-10',
-    stageId: 'tunnel-flowers',
+    stageId: 'flowers',
     at: 0.805,
     text: 'Mọi chặng đường đã đi qua đều đáng giá, khi cuối cùng ta được ngắm khoảnh khắc này cùng nhau.',
   },
@@ -274,7 +276,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   // Chặng 4a: Bên trong đường hầm (3 ô ảnh kỷ niệm ấm áp)
   {
     id: 'm-t1',
-    stageId: 'tunnel-flowers',
+    stageId: 'tunnel',
     title: 'Khoảng lặng trong hầm',
     caption: 'Ánh đèn vàng hắt nhẹ qua khung cửa, giữ lại những điều bình yên nhất.',
     date: 'Chặng 04 · Trong đường hầm',
@@ -286,7 +288,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   },
   {
     id: 'm-t2',
-    stageId: 'tunnel-flowers',
+    stageId: 'tunnel',
     title: 'Điều muốn giữ mãi',
     caption: 'Có những kỉ niệm càng nhìn lại càng thấy quý giá theo thời gian.',
     date: 'Chặng 04 · Trong đường hầm',
@@ -298,7 +300,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   },
   {
     id: 'm-t3',
-    stageId: 'tunnel-flowers',
+    stageId: 'tunnel',
     title: 'Sắp tới ánh sáng rồi',
     caption: 'Chỉ còn một đoạn ngắn nữa thôi, khung cảnh đẹp nhất đang chờ phía trước.',
     date: 'Chặng 04 · Trong đường hầm',
@@ -312,7 +314,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   // Chặng 4b: Thảo nguyên hoa kéo dài lướt êm
   {
     id: 'm-11',
-    stageId: 'tunnel-flowers',
+    stageId: 'flowers',
     title: 'Ánh nắng đầu tiên',
     caption: 'Khoảnh khắc bước ra khỏi đường hầm và thấy cả bầu trời bừng sáng.',
     date: 'Chặng 04 · Thảo nguyên hoa',
@@ -324,7 +326,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   },
   {
     id: 'm-12',
-    stageId: 'tunnel-flowers',
+    stageId: 'flowers',
     title: 'Giữa mùa hoa nở',
     caption: 'Mong tuổi mới của cậu lúc nào cũng rực rỡ và thơm ngát như thảo nguyên này.',
     date: 'Chặng 04 · Thảo nguyên hoa',
@@ -336,7 +338,7 @@ export const MEMORY_PHOTOS: MemoryPhoto[] = [
   },
   {
     id: 'm-13',
-    stageId: 'tunnel-flowers',
+    stageId: 'flowers',
     title: 'Khoảnh khắc rạng rỡ nhất',
     caption: 'Chúc mọi điều dịu dàng nhất trên thế gian đều tìm đến với cậu.',
     date: 'Chặng 04 · Thảo nguyên hoa',

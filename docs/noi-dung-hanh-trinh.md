@@ -14,9 +14,9 @@ Tổng độ dài toàn chuyến tàu: **48 lần kéo ngang màn hình** (`prog
 | 1 | **Chặng 1: Cánh Đồng Cỏ** | `0.03 – 0.22` | 19% | ~9.1 | Nền đồng cỏ Ghibli, cỏ lượn trong gió, 3 ngôi nhà đồng quê tỏa khói nhẹ, núi mờ phía sau | 4 |
 | 2 | **Chặng 2: Hẻm Núi Cát Bụi** | `0.22 – 0.40` | 18% | ~8.6 | Nền hẻm núi lớn tông đất đỏ ấm, 2 tầng vách đá, hiệu ứng cát bụi bay ngang | 3 |
 | 3 | **Chặng 3: Biển Lặng → Giông Bão** | `0.40 – 0.58` | 18% | ~8.6 | *`0.40–0.44` (~1.9 màn):* Mặt biển lặng sóng (không núi).<br>*`0.44–0.58` (~6.7 màn):* Sóng dâng lớn theo scroll, mưa gió mạnh dần + chớp dịu + tiếng mưa | 3 |
-| 4a | **Chặng 4a: Đường Hầm Vách Núi** | `0.58 – 0.68` | 10% | ~4.8 | Tàu chui vào cửa hang vách núi, không gian tối ấm chỉ sáng đèn tàu & khung ảnh | 3 |
-| 4b | **Chặng 4b: Thảo Nguyên Hoa** | `0.68 – 0.88` | 20% | ~9.6 | Ánh sáng vàng ùa ra ở cửa hang, mở ra thảo nguyên hoa pastel kéo dài, cỏ gió & cánh hoa bay | 3 |
-| 5 | **Chặng 5: Nhà Ga Điểm Cuối** | `0.88 – 1.00` | 12% | ~5.8 | Trời đêm sao & đom đóm, nhạc dịu lại; từ `0.945` cửa tàu hé mở, thiệp viết tay bay ra giữa màn hình hiện từng chữ | Thiệp cuối |
+| 4 | **Chặng 4: Đường Hầm Vách Núi** | `0.58 – 0.68` | 10% | ~4.8 | Tàu chui vào cửa hang vách núi, không gian tối ấm chỉ sáng đèn tàu & khung ảnh | 3 |
+| 5 | **Chặng 5: Thảo Nguyên Hoa** | `0.68 – 0.88` | 20% | ~9.6 | Ánh sáng vàng ùa ra ở cửa hang, mở ra thảo nguyên hoa pastel kéo dài, cỏ gió & cánh hoa bay | 3 |
+| 6 | **Chặng 6: Nhà Ga Điểm Cuối** | `0.88 – 1.00` | 12% | ~5.8 | Trời đêm sao & đom đóm, nhạc dịu lại; từ `0.945` cửa tàu hé mở, thiệp viết tay bay ra giữa màn hình hiện từng chữ | Thiệp cuối |
 
 ---
 
@@ -66,7 +66,7 @@ Tổng độ dài toàn chuyến tàu: **48 lần kéo ngang màn hình** (`prog
 
 ---
 
-### Chặng 4a: Đường Hầm Vách Núi (`0.58 – 0.68`)
+### Chặng 4: Đường Hầm Vách Núi (`0.58 – 0.68`)
 
 **Lời thoại dẫn chuyện:**
 - `b-08` (`0.585` · màn 28.1): Tàu chui vào đường hầm sâu trong vách núi — một khoảng lặng ấm áp với ánh đèn toa tàu.
@@ -80,7 +80,7 @@ Tổng độ dài toàn chuyến tàu: **48 lần kéo ngang màn hình** (`prog
 
 ---
 
-### Chặng 4b: Thảo Nguyên Hoa (`0.68 – 0.88`)
+### Chặng 5: Thảo Nguyên Hoa (`0.68 – 0.88`)
 
 **Lời thoại dẫn chuyện:**
 - `b-09` (`0.690` · màn 33.1): Ánh sáng ùa tới… chuyến tàu lướt ra giữa một thảo nguyên hoa bạt ngàn rực rỡ.
@@ -94,7 +94,7 @@ Tổng độ dài toàn chuyến tàu: **48 lần kéo ngang màn hình** (`prog
 
 ---
 
-### Chặng 5: Nhà Ga Điểm Cuối & Thiệp Viết Tay (`0.88 – 1.00`)
+### Chặng 6: Nhà Ga Điểm Cuối & Thiệp Viết Tay (`0.88 – 1.00`)
 
 **Lời thoại dẫn chuyện:**
 - `b-11` (`0.890` · màn 42.7): Trời đã dịu tối, ánh đèn nhà ga điểm cuối sáng lên ấm áp…

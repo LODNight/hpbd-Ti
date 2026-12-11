@@ -11,17 +11,22 @@ describe('useJourneyAudio and multi-layer adaptive mix', () => {
     expect(meadow.lowPassHz).toBeGreaterThanOrEqual(12000);
 
     const canyon = computeAudioMix(0.31);
-    expect(canyon.windGain).toBeGreaterThan(0.3);
-    expect(canyon.windToneHz).toBeGreaterThan(700);
+    expect(canyon.windGain).toBeGreaterThan(0.1);
+    expect(canyon.windGain).toBeLessThanOrEqual(0.2);
+    expect(canyon.windToneHz).toBeGreaterThanOrEqual(400);
+    expect(canyon.windToneHz).toBeLessThanOrEqual(550);
 
     const calmSea = computeAudioMix(0.425);
-    expect(calmSea.oceanGain).toBeGreaterThan(0.2);
+    expect(calmSea.oceanGain).toBeGreaterThan(0.1);
+    expect(calmSea.oceanGain).toBeLessThanOrEqual(0.2);
     expect(calmSea.rainGain).toBe(0);
     expect(calmSea.thunderEnabled).toBe(false);
 
     const storm = computeAudioMix(0.54);
     expect(storm.oceanGain).toBeGreaterThan(calmSea.oceanGain);
-    expect(storm.rainGain).toBeGreaterThan(0.25);
+    expect(storm.oceanGain).toBeLessThanOrEqual(0.35);
+    expect(storm.rainGain).toBeGreaterThan(0.1);
+    expect(storm.rainGain).toBeLessThanOrEqual(0.18);
     expect(storm.thunderEnabled).toBe(true);
 
     const tunnel = computeAudioMix(0.635);

@@ -37,13 +37,13 @@ describe('journeyStore pure math', () => {
     expect(hugeDt.next).toBeLessThanOrEqual(1);
   });
 
-  it('resolves stage id across all 6 segments', () => {
+  it('resolves stage id across all 7 segments', () => {
     expect(getStageAtProgress(0.02)).toBe('station-start');
     expect(getStageAtProgress(0.15)).toBe('meadow');
     expect(getStageAtProgress(0.35)).toBe('mountains');
     expect(getStageAtProgress(0.55)).toBe('storm');
-    expect(getStageAtProgress(0.66)).toBe('tunnel-flowers');
-    expect(getStageAtProgress(0.78)).toBe('tunnel-flowers');
+    expect(getStageAtProgress(0.66)).toBe('tunnel');
+    expect(getStageAtProgress(0.78)).toBe('flowers');
     expect(getStageAtProgress(0.95)).toBe('station-end');
   });
 

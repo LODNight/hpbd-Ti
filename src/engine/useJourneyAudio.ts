@@ -115,12 +115,12 @@ export function useJourneyAudio(): {
       src.buffer = noiseBuf;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(140, now);
-      lp.frequency.exponentialRampToValueAtTime(55, now + 2.4);
+      lp.frequency.setValueAtTime(110, now);
+      lp.frequency.exponentialRampToValueAtTime(48, now + 2.4);
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.24, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.11, now + 0.25);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
 
       src.connect(lp);
@@ -292,8 +292,8 @@ export function useJourneyAudio(): {
       rainSrc.loop = true;
       const rainFilter = ctx.createBiquadFilter();
       rainFilter.type = 'bandpass';
-      rainFilter.frequency.value = 1150;
-      rainFilter.Q.value = 0.55;
+      rainFilter.frequency.value = 720;
+      rainFilter.Q.value = 0.45;
       const rainGain = ctx.createGain();
       rainGain.gain.value = 0;
       rainGainRef.current = rainGain;
@@ -308,8 +308,8 @@ export function useJourneyAudio(): {
       windSrc.loop = true;
       const windFilter = ctx.createBiquadFilter();
       windFilter.type = 'bandpass';
-      windFilter.frequency.value = 340;
-      windFilter.Q.value = 1.6;
+      windFilter.frequency.value = 260;
+      windFilter.Q.value = 0.9;
       windFilterRef.current = windFilter;
       const windGain = ctx.createGain();
       windGain.gain.value = 0;
@@ -325,7 +325,7 @@ export function useJourneyAudio(): {
       oceanSrc.loop = true;
       const oceanFilter = ctx.createBiquadFilter();
       oceanFilter.type = 'lowpass';
-      oceanFilter.frequency.value = 460;
+      oceanFilter.frequency.value = 320;
       const oceanModGain = ctx.createGain();
       oceanModGain.gain.value = 0.55;
       const oceanLfo = ctx.createOscillator();

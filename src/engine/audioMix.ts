@@ -53,17 +53,17 @@ export function computeAudioMix(progress: number): AudioMix {
   const dust = atmo.dustFactor;
   const petals = atmo.petalFactor;
 
-  const musicGain = Math.max(0.18, 0.56 - night * 0.3 - tunnel * 0.16 - weather * 0.12);
+  const musicGain = Math.max(0.22, 0.56 - night * 0.28 - tunnel * 0.14 - weather * 0.06);
   const lowPassHz = Math.max(1400, 14000 - night * 12400 - tunnel * 9000 - weather * 4500);
 
   return {
     musicGain,
     lowPassHz,
-    rainGain: weather * 0.34,
-    windGain: meadow * 0.1 + dust * 0.4 + weather * 0.3 + petals * 0.07,
-    windToneHz: 320 + dust * 520 + weather * 280,
+    rainGain: weather * 0.14,
+    windGain: meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06,
+    windToneHz: 260 + dust * 220 + weather * 140,
     birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
-    oceanGain: atmo.oceanFactor * (0.32 + weather * 0.38),
+    oceanGain: atmo.oceanFactor * (0.14 + weather * 0.16),
     oceanSwellHz: 0.09 + weather * 0.22,
     tunnelGain: tunnel * 0.42,
     cricketGain: atmo.fireflyFactor * 0.26,

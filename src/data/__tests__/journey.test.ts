@@ -10,7 +10,8 @@ describe('journey data contract', () => {
       'meadow',
       'mountains',
       'storm',
-      'tunnel-flowers',
+      'tunnel',
+      'flowers',
       'station-end',
     ]);
     expect(JOURNEY_STAGES[0].start).toBe(0);
@@ -21,7 +22,7 @@ describe('journey data contract', () => {
   });
 
   it('provides at least 3 placeholder memories per middle stage with organic tilt in [-12, 10]', () => {
-    const middleStages = ['meadow', 'mountains', 'storm', 'tunnel-flowers'] as const;
+    const middleStages = ['meadow', 'mountains', 'storm', 'tunnel', 'flowers'] as const;
     for (const stageId of middleStages) {
       const photos = MEMORY_PHOTOS.filter((p) => p.stageId === stageId);
       expect(photos.length).toBeGreaterThanOrEqual(3);
