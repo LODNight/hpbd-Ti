@@ -64,6 +64,10 @@ describe('journeyStore pure math', () => {
 
     const tunnel = computeAtmospherePalette(0.64);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
+    expect(tunnel.tunnelExitBloom).toBe(0);
+
+    const exitBloom = computeAtmospherePalette(0.705);
+    expect(exitBloom.tunnelExitBloom).toBeGreaterThan(0.8);
 
     const flowers = computeAtmospherePalette(0.8);
     expect(flowers.tunnelDarkness).toBeLessThan(0.1);

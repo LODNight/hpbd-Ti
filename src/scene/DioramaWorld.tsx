@@ -35,7 +35,8 @@ export function computeBackdropWeights(progress: number): [number, number, numbe
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
   const t12 = smoothstep(0.21, 0.27, p); // meadow -> grand canyon
   const t23 = smoothstep(0.39, 0.45, p); // grand canyon -> open ocean
-  const t34 = smoothstep(0.64, 0.7, p); // ocean storm -> flower meadow (hidden inside dark tunnel!)
+  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.625 - 0.665)
+  const t34 = smoothstep(0.625, 0.665, p);
   const t45 = smoothstep(0.87, 0.93, p); // extended flower meadow -> starry night
 
   const w1 = 1 - t12;
@@ -577,6 +578,7 @@ export function DioramaWorld() {
   const trackTiesRef = useRef<THREE.InstancedMesh>(null);
   const tunnelOverlayMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const exitBloomMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const groundMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -704,10 +706,13 @@ export function DioramaWorld() {
     }
 
     if (tunnelOverlayMatRef.current) {
-      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.9;
+      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.92;
     }
     if (tunnelCeilingMatRef.current) {
-      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
+      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.95;
+    }
+    if (exitBloomMatRef.current) {
+      exitBloomMatRef.current.opacity = atmo.tunnelExitBloom * 0.46;
     }
 
     // Scroll painterly foreground ground texture smoothly at railway speed & adapt color to canyon/ocean/night
@@ -827,6 +832,17 @@ export function DioramaWorld() {
         <meshBasicMaterial
           ref={tunnelCeilingMatRef}
           color="#141821"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* Warm golden sunlight bloom washing gently across the screen when emerging from cave */}
+      <mesh position={[0, 2.1, 1.55]}>
+        <planeGeometry args={[30, 16]} />
+        <meshBasicMaterial
+          ref={exitBloomMatRef}
+          color="#fff1d4"
           transparent
           opacity={0}
           depthWrite={false}

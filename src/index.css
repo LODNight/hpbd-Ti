@@ -31,6 +31,31 @@
   font-family: var(--font-serif);
 }
 
+.font-handwriting-title {
+  font-family: 'Dancing Script', cursive;
+}
+
+.font-handwriting-body {
+  font-family: 'Mali', cursive;
+}
+
+.handwritten-letter {
+  background-color: #fbf6ec;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 252, 244, 0.9), transparent 55%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 29px,
+      rgba(155, 134, 108, 0.16) 29px,
+      rgba(155, 134, 108, 0.16) 30px
+    );
+  box-shadow:
+    0 18px 42px -12px rgba(16, 20, 32, 0.45),
+    0 2px 8px rgba(42, 34, 26, 0.15),
+    inset 0 0 28px rgba(196, 174, 140, 0.18);
+}
+
 .paper-card {
   background: linear-gradient(180deg, #fcfaf5 0%, #f5efe4 100%);
   box-shadow:

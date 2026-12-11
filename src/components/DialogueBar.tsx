@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { getDialogueAtProgress, journeyStore } from '../engine/journeyStore';
 import type { DialogueBeat } from '../data/journey';
 
@@ -7,6 +8,7 @@ export function DialogueBar() {
     getDialogueAtProgress(journeyStore.progress)
   );
   const [endingOpen, setEndingOpen] = useState(journeyStore.endingTriggered);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     const sync = () => {
@@ -25,9 +27,18 @@ export function DialogueBar() {
       className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-center px-12 pt-[max(0.55rem,env(safe-area-inset-top))] md:px-16 md:pt-4"
     >
       <div className="dialogue-glass max-w-2xl rounded-2xl px-4 py-1.5 text-center md:px-6 md:py-2.5">
-        <p className="line-clamp-2 text-xs leading-relaxed text-[#2c332e] sm:text-sm md:text-[15px]">
-          {beat.text}
-        </p>
+        <AnimatePresence mode="wait">
+          <motion.p
+            key={beat.id}
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4, filter: 'blur(3px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="line-clamp-2 text-xs leading-relaxed text-[#2c332e] sm:text-sm md:text-[15px]"
+          >
+            {beat.text}
+          </motion.p>
+        </AnimatePresence>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowCounterClockwiseIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowCounterClockwiseIcon, SealCheckIcon, XIcon } from '@phosphor-icons/react';
 import { ENDING_WISH } from '../data/journey';
 import { journeyStore } from '../engine/journeyStore';
 
@@ -49,7 +49,7 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
     journeyStore.notify();
   };
 
-  // Compute launch offset from Stage 5 carriage door screen position to viewport center
+  // Launch offset from Stage 5 carriage door screen position to viewport center
   const vw = typeof window !== 'undefined' ? window.innerWidth : 844;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 390;
   const startX = journeyStore.doorScreenPos.x - vw / 2;
@@ -64,7 +64,7 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.45 }}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#121826]/45 p-4 backdrop-blur-[3px] md:p-8"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#121826]/48 p-4 backdrop-blur-[3px] md:p-8"
         >
           <motion.article
             data-testid="ending-card"
@@ -76,36 +76,41 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
                 ? { opacity: 0, scale: 0.96 }
                 : { x: startX, y: startY, scale: 0.14, rotate: -14, opacity: 0 }
             }
-            animate={{ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }}
+            animate={{ x: 0, y: 0, scale: 1, rotate: -0.6, opacity: 1 }}
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
             transition={{
               type: 'spring',
-              stiffness: 75,
+              stiffness: 72,
               damping: 16,
               mass: 0.9,
             }}
-            className="paper-card relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-[#d9ceb8] px-5 py-3.5 text-center text-[#2c332e] md:px-9 md:py-6"
+            className="handwritten-letter relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-md border border-[#d6c6ac] px-6 py-4 text-center text-[#382f28] md:px-10 md:py-7"
           >
+            {/* Subtle warm red-ochre wax seal accent */}
+            <div className="pointer-events-none absolute left-4 top-3.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#b96b59]/18 text-[#a45746]">
+              <SealCheckIcon size={17} weight="fill" />
+            </div>
+
             <button
               type="button"
               aria-label="Đóng thiệp"
               onClick={handleClose}
-              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#efe8da] text-[#4b544e] transition hover:bg-[#e5dcc9] active:scale-95"
+              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#efe5d4] text-[#594b3e] transition hover:bg-[#e5d8c2] active:scale-95"
             >
               <XIcon size={16} weight="regular" />
             </button>
 
-            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#7a6850]">
+            <p className="font-handwriting-body text-[11px] tracking-[0.08em] text-[#8a755e]">
               {ENDING_WISH.eyebrow}
             </p>
-            <h2 className="font-serif-story mt-1 text-lg font-medium text-[#2c332e] md:text-2xl">
+            <h2 className="font-handwriting-title mt-1 text-3xl font-semibold leading-tight text-[#332922] md:text-4xl">
               {ENDING_WISH.title}
             </h2>
-            <div className="mx-auto my-2 h-px w-12 bg-[#cbbda5]" />
+            <div className="mx-auto my-2 h-px w-16 bg-[#cbb89b]" />
 
-            <div className="space-y-1.5 text-left text-xs leading-relaxed text-[#3c453f] sm:text-[13px] md:space-y-2.5 md:text-[15px]">
+            <div className="font-handwriting-body space-y-2 text-left text-[13px] leading-[1.85] text-[#3e342c] sm:text-[14px] md:space-y-3 md:text-[16px]">
               {indexedLines.map((words, lineIdx) => (
-                <p key={lineIdx} className="leading-relaxed">
+                <p key={lineIdx} className="leading-[1.85]">
                   {words.map(({ word, idx }) => (
                     <motion.span
                       key={idx}
@@ -113,15 +118,15 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
                       initial={
                         reduceMotion
                           ? { opacity: 1 }
-                          : { opacity: 0, y: 4, filter: 'blur(4px)' }
+                          : { opacity: 0, y: 3, filter: 'blur(3px)' }
                       }
                       animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                       transition={{
-                        delay: reduceMotion ? 0 : 0.65 + idx * 0.065,
+                        delay: reduceMotion ? 0 : 0.6 + idx * 0.068,
                         duration: 0.55,
                         ease: 'easeOut',
                       }}
-                      className="mr-[0.28em] inline-block"
+                      className="mr-[0.3em] inline-block"
                     >
                       {word}
                     </motion.span>
@@ -134,12 +139,12 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{
-                delay: reduceMotion ? 0 : 0.8 + totalWords * 0.065,
+                delay: reduceMotion ? 0 : 0.8 + totalWords * 0.068,
                 duration: 0.6,
               }}
-              className="mt-4 flex flex-col items-center gap-3 border-t border-[#e5dccb] pt-3.5 sm:flex-row sm:justify-between"
+              className="mt-4 flex flex-col items-center gap-3 border-t border-[#e2d5bf] pt-3 sm:flex-row sm:justify-between"
             >
-              <span className="font-serif-story text-xs italic text-[#6d6253]">
+              <span className="font-handwriting-title text-xl text-[#6e5a49] md:text-2xl">
                 {ENDING_WISH.signature}
               </span>
               <button

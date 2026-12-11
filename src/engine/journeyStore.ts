@@ -12,6 +12,8 @@ export interface AtmospherePalette {
   fogColor: string;
   lightIntensity: number;
   tunnelDarkness: number;
+  /** Ánh sáng vàng dịu ùa ra khi tàu vừa thoát khỏi cửa hang sang thảo nguyên hoa */
+  tunnelExitBloom: number;
   nightFactor: number;
   dustFactor: number;
   oceanFactor: number;
@@ -146,11 +148,15 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     fogColor: lerpHex(prev.fogColor, next.fogColor, t),
     lightIntensity: prev.lightIntensity + (next.lightIntensity - prev.lightIntensity) * t,
     dustFactor: bell(p, 0.23, 0.28, 0.39, 0.43),
-    oceanFactor: bell(p, 0.41, 0.44, 0.57, 0.6),
-    // Calm ocean first (0.42-0.46), then waves + rain + wind + lightning intensify with scroll (0.46-0.59)
-    rainFactor: bell(p, 0.46, 0.525, 0.575, 0.6),
-    tunnelDarkness: bell(p, 0.585, 0.61, 0.675, 0.7),
-    petalFactor: bell(p, 0.685, 0.715, 0.865, 0.9),
+    // Keep ocean alive smoothly until the train is sheltered inside the mountain cliff (0.615)
+    oceanFactor: bell(p, 0.41, 0.44, 0.585, 0.62),
+    // Calm ocean first (0.42-0.46), then waves + rain + wind + lightning intensify, tapering gently into the cave
+    rainFactor: bell(p, 0.46, 0.525, 0.575, 0.615),
+    // Silky-smooth S-curve darkness inside the cave (peak dark 0.62 - 0.67 where backdrop swaps invisibly)
+    tunnelDarkness: bell(p, 0.58, 0.62, 0.67, 0.715),
+    // Warm golden light bloom as the train emerges from the cave into the flower meadow
+    tunnelExitBloom: bell(p, 0.675, 0.7, 0.71, 0.75),
+    petalFactor: bell(p, 0.695, 0.73, 0.865, 0.9),
     nightFactor: smoothstep(0.88, 0.96, p),
     fireflyFactor: smoothstep(0.89, 0.96, p),
   };
