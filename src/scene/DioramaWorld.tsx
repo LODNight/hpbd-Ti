@@ -33,8 +33,8 @@ export function computeBackdropWeights(progress: number): [number, number, numbe
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
   const t12 = smoothstep(0.24, 0.31, p); // meadow -> mountains
   const t23 = smoothstep(0.43, 0.5, p); // mountains -> storm
-  const t34 = smoothstep(0.65, 0.71, p); // storm -> flower meadow (hidden inside dark tunnel!)
-  const t45 = smoothstep(0.82, 0.9, p); // flower meadow -> starry night
+  const t34 = smoothstep(0.68, 0.74, p); // storm -> flower meadow (crossfaded inside dark tunnel!)
+  const t45 = smoothstep(0.85, 0.92, p); // flower meadow -> starry night
 
   const w1 = 1 - t12;
   const w2 = t12 * (1 - t23);
@@ -395,12 +395,12 @@ export function DioramaWorld() {
 
   const flowerHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [92, -1.0],
-      [100, -0.1],
-      [108, -0.45],
-      [116, -0.05],
-      [124, -0.35],
-      [134, -0.95],
+      [98, -1.0],
+      [106, -0.1],
+      [114, -0.45],
+      [122, -0.05],
+      [130, -0.35],
+      [140, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
@@ -463,11 +463,11 @@ export function DioramaWorld() {
           <meshStandardMaterial color="#67757f" roughness={0.94} transparent opacity={0.88} />
         </mesh>
 
-        {/* Stage 4b: Lush Pastel Flower Meadow (progress 0.70 - 0.84 => x ~ 98..118) */}
+        {/* Stage 4b: Lush Pastel Flower Meadow (progress 0.73 - 0.87 => x ~ 102..136) */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
           <meshStandardMaterial color="#96ba84" roughness={0.88} transparent opacity={0.92} />
         </mesh>
-        <FlowerMeadowPatch offsetX={96} spanX={34} />
+        <FlowerMeadowPatch offsetX={102} spanX={34} />
       </group>
 
       {/* === FOREGROUND GROUND & RAILWAY TRACK === */}
@@ -490,9 +490,9 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.62) & EXIT INTO FLOWER MEADOW (0.70) === */}
-      <MountainCavePortal anchorProgress={0.62} isExit={false} />
-      <MountainCavePortal anchorProgress={0.7} isExit={true} />
+      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.60) & EXIT INTO FLOWER MEADOW (0.73) === */}
+      <MountainCavePortal anchorProgress={0.6} isExit={false} />
+      <MountainCavePortal anchorProgress={0.73} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
       <mesh position={[0, 1.2, -0.35]}>

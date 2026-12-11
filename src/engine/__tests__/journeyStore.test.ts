@@ -57,7 +57,7 @@ describe('journeyStore pure math', () => {
     const tunnel = computeAtmospherePalette(0.66);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
 
-    const flowers = computeAtmospherePalette(0.76);
+    const flowers = computeAtmospherePalette(0.8);
     expect(flowers.tunnelDarkness).toBeLessThan(0.1);
     expect(flowers.petalFactor).toBeGreaterThan(0.7);
 
@@ -66,7 +66,7 @@ describe('journeyStore pure math', () => {
     expect(night.fireflyFactor).toBeGreaterThan(0.6);
   });
 
-  it('keeps floating memory cards (including their bottom edge) within the upper 52% band on 844x390', () => {
+  it('keeps larger centered memory cards cleanly above the lowered train on 844x390', () => {
     const photo = MEMORY_PHOTOS[0];
     const far = computeMemoryTransform(photo, 0.8, 844, 390);
     expect(far.visible).toBe(false);
@@ -75,9 +75,8 @@ describe('journeyStore pure math', () => {
       const near = computeMemoryTransform(p, p.appearAt, 844, 390);
       expect(near.visible).toBe(true);
       expect(near.opacity).toBeGreaterThan(0.8);
-      expect(near.y).toBeGreaterThanOrEqual(4);
-      // Max card height on 390px viewport is ~140px; y + 140 must stay within 52% (~203px)
-      expect(near.y + 140).toBeLessThanOrEqual(390 * 0.54);
+      expect(near.y).toBeGreaterThanOrEqual(8);
+      expect(near.y + 170).toBeLessThanOrEqual(390 * 0.66);
     }
   });
 

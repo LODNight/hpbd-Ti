@@ -3,9 +3,9 @@ import { MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
 import { computeMemoryTransform, journeyStore } from '../engine/journeyStore';
 
 const CARD_SIZES: Record<MemoryPhoto['aspect'], string> = {
-  portrait: 'w-[clamp(74px,20dvh,148px)]',
-  landscape: 'w-[clamp(112px,31dvh,210px)]',
-  square: 'w-[clamp(88px,24dvh,166px)]',
+  portrait: 'w-[clamp(106px,31dvh,220px)]',
+  landscape: 'w-[clamp(156px,45dvh,300px)]',
+  square: 'w-[clamp(122px,35dvh,240px)]',
 };
 
 const IMG_ASPECT: Record<MemoryPhoto['aspect'], string> = {
@@ -56,7 +56,7 @@ export function FloatingMemories({
   return (
     <div
       aria-label="Kí ức dọc chuyến tàu"
-      className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[52%] overflow-visible"
+      className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[66%] overflow-visible"
     >
       {MEMORY_PHOTOS.map((photo, index) => (
         <button

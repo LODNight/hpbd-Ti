@@ -116,10 +116,10 @@ const PALETTE_STOPS: PaletteStop[] = [
   { at: 0.0, skyTop: '#b7d4df', skyBottom: '#f7efe1', fogColor: '#efeae0', lightIntensity: 1.15 },
   { at: 0.18, skyTop: '#a8cfdc', skyBottom: '#f4eedf', fogColor: '#eaf0e7', lightIntensity: 1.2 },
   { at: 0.37, skyTop: '#8aa0b2', skyBottom: '#d8dfe4', fogColor: '#cfd7dc', lightIntensity: 0.95 },
-  { at: 0.54, skyTop: '#56697a', skyBottom: '#93a3b0', fogColor: '#7b8c9a', lightIntensity: 0.72 },
-  { at: 0.66, skyTop: '#1c222b', skyBottom: '#29303b', fogColor: '#1f242d', lightIntensity: 0.35 },
-  { at: 0.77, skyTop: '#c4dff0', skyBottom: '#fce8dc', fogColor: '#f6ebe2', lightIntensity: 1.28 },
-  { at: 0.9, skyTop: '#4e5478', skyBottom: '#c98f79', fogColor: '#7a687c', lightIntensity: 0.72 },
+  { at: 0.53, skyTop: '#56697a', skyBottom: '#93a3b0', fogColor: '#7b8c9a', lightIntensity: 0.72 },
+  { at: 0.665, skyTop: '#1c222b', skyBottom: '#29303b', fogColor: '#1f242d', lightIntensity: 0.35 },
+  { at: 0.8, skyTop: '#c4dff0', skyBottom: '#fce8dc', fogColor: '#f6ebe2', lightIntensity: 1.28 },
+  { at: 0.91, skyTop: '#4e5478', skyBottom: '#c98f79', fogColor: '#7a687c', lightIntensity: 0.72 },
   { at: 1.0, skyTop: '#1a2238', skyBottom: '#34415e', fogColor: '#252f47', lightIntensity: 0.45 },
 ];
 
@@ -143,11 +143,11 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     fogColor: lerpHex(prev.fogColor, next.fogColor, t),
     lightIntensity: prev.lightIntensity + (next.lightIntensity - prev.lightIntensity) * t,
     rockfallFactor: bell(p, 0.27, 0.32, 0.43, 0.47),
-    rainFactor: bell(p, 0.45, 0.49, 0.59, 0.63),
-    tunnelDarkness: bell(p, 0.61, 0.635, 0.685, 0.71),
-    petalFactor: bell(p, 0.695, 0.725, 0.82, 0.86),
-    nightFactor: smoothstep(0.84, 0.95, p),
-    fireflyFactor: smoothstep(0.86, 0.94, p),
+    rainFactor: bell(p, 0.45, 0.49, 0.57, 0.61),
+    tunnelDarkness: bell(p, 0.595, 0.62, 0.71, 0.735),
+    petalFactor: bell(p, 0.725, 0.75, 0.85, 0.88),
+    nightFactor: smoothstep(0.86, 0.95, p),
+    fireflyFactor: smoothstep(0.88, 0.95, p),
   };
 }
 
@@ -171,13 +171,13 @@ export function computeMemoryTransform(
   const normX = 0.5 - rel * 0.48;
   const x = normX * viewportW;
 
-  // Newspaper-like rising gentle arc, keeping card bottom strictly inside upper 52% band
-  const estimatedCardH = Math.min(viewportH * 0.36, 190);
-  const maxTopY = Math.max(8, viewportH * 0.51 - estimatedCardH);
-  const scaledLaneY = (photo.laneY - 0.08) / 0.34; // normalize [0.08..0.42] -> [0..1]
-  const baseY = 8 + Math.min(Math.max(scaledLaneY, 0), 1) * Math.max(maxTopY - 8, 0);
-  const riseOffset = (1 - Math.abs(rel)) * -8 + Math.sin(rel * Math.PI) * 5;
-  const y = Math.min(Math.max(baseY + riseOffset, 6), maxTopY);
+  // Larger centered newspaper cards gliding cleanly across the upper-middle band above the lowered train
+  const estimatedCardH = Math.min(viewportH * 0.44, 240);
+  const centerTopY = Math.max(10, (viewportH * 0.62 - estimatedCardH) * 0.5);
+  const maxTopY = Math.max(10, viewportH * 0.64 - estimatedCardH);
+  const jitter = ((photo.laneY - 0.18) / 0.16) * Math.min(viewportH * 0.08, 28);
+  const riseOffset = (1 - Math.abs(rel)) * -10 + Math.sin(rel * Math.PI) * 6;
+  const y = Math.min(Math.max(centerTopY + jitter + riseOffset, 8), maxTopY);
 
   const rotateDeg = photo.tiltDeg - rel * 6;
   const scale = 0.88 + (1 - Math.min(Math.abs(rel), 1)) * 0.14;
