@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 import { Train3D } from './Train3D';
 import { StationScene } from './StationScene';
+import { DioramaWorld } from './DioramaWorld';
+import { WeatherEffects } from './WeatherEffects';
 
 function SceneLighting() {
   const [ambientRef, setAmbientRef] = useState<THREE.AmbientLight | null>(null);
@@ -82,10 +84,10 @@ export function StageScene({ worldSlot, weatherSlot }: StageSceneProps) {
         }}
       >
         <SceneLighting />
-        {worldSlot}
+        {worldSlot ?? <DioramaWorld />}
         <StationScene />
         <Train3D />
-        {weatherSlot}
+        {weatherSlot ?? <WeatherEffects />}
       </Canvas>
     </div>
   );
