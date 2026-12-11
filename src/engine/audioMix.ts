@@ -1,0 +1,86 @@
+import { computeAtmospherePalette } from './journeyStore';
+
+/**
+ * Hỗn hợp âm thanh theo tiến độ hành trình. Mọi lớp đều là hàm liên tục của `progress`
+ * nên khi kéo qua ranh giới các chặng, âm thanh tự hòa trộn mượt (không bật/tắt đột ngột).
+ */
+export interface AudioMix {
+  /** Nhạc nền (hộp nhạc + pad, hoặc bgm.mp3 nếu có) */
+  musicGain: number;
+  /** Lọc thông thấp tổng: hạ dần để âm thanh ấm, xa hơn trong hầm và lúc về đêm */
+  lowPassHz: number;
+  /** Mưa (Chặng 3, tăng dần theo cơn bão) */
+  rainGain: number;
+  /** Gió: gió nhẹ đồng cỏ, gió hú hẻm núi, gió bão ngoài biển */
+  windGain: number;
+  /** Tần số trung tâm của gió: càng cao càng "rít" */
+  windToneHz: number;
+  /** Chim hót ở đồng cỏ và thảo nguyên hoa */
+  birdGain: number;
+  /** Sóng biển vỗ (Chặng 3) */
+  oceanGain: number;
+  /** Nhịp sóng dâng: chậm khi biển lặng, nhanh khi có bão (Hz) */
+  oceanSwellHz: number;
+  /** Tiếng vọng trầm trong đường hầm */
+  tunnelGain: number;
+  /** Dế kêu ở nhà ga đêm */
+  cricketGain: number;
+  /** Mật độ giai điệu hộp nhạc (0 = chỉ còn hợp âm nền) */
+  melodyDensity: number;
+  /** Sấm có thể nổ khi bão đủ lớn */
+  thunderEnabled: boolean;
+}
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+export function computeAudioMix(progress: number): AudioMix {
+  const p = clamp01(Number.isFinite(progress) ? progress : 0);
+  const atmo = computeAtmospherePalette(p);
+
+  // Đồng cỏ: rõ nhất từ khi rời ga tới trước hẻm núi
+  const meadow = smoothstep(0.0, 0.04, p) * (1 - smoothstep(0.19, 0.25, p));
+
+  const night = atmo.nightFactor;
+  const tunnel = atmo.tunnelDarkness;
+  const rain = atmo.rainFactor;
+  const dust = atmo.dustFactor;
+  const petals = atmo.petalFactor;
+
+  const musicGain = Math.max(0.18, 0.56 - night * 0.3 - tunnel * 0.16 - rain * 0.12);
+  const lowPassHz = Math.max(1400, 14000 - night * 12400 - tunnel * 9000 - rain * 4500);
+
+  return {
+    musicGain,
+    lowPassHz,
+    rainGain: rain * 0.34,
+    windGain: meadow * 0.1 + dust * 0.4 + rain * 0.3 + petals * 0.07,
+    windToneHz: 320 + dust * 520 + rain * 280,
+    birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
+    oceanGain: atmo.oceanFactor * (0.32 + rain * 0.38),
+    oceanSwellHz: 0.09 + rain * 0.22,
+    tunnelGain: tunnel * 0.42,
+    cricketGain: atmo.fireflyFactor * 0.26,
+    melodyDensity: clamp01(1 - tunnel * 0.75 - rain * 0.45 - night * 0.45),
+    thunderEnabled: rain > 0.45,
+  };
+}
+
+/**
+ * Nhịp "xình xịch" của bánh tàu theo tốc độ kéo (progress/giây).
+ * Trả về số nhịp mỗi giây và độ lớn; đứng yên thì im lặng.
+ */
+export function computeChugRhythm(velocity: number): { beatsPerSecond: number; gain: number } {
+  const speed = Math.abs(Number.isFinite(velocity) ? velocity : 0);
+  if (speed < 0.0008) return { beatsPerSecond: 0, gain: 0 };
+  return {
+    beatsPerSecond: Math.min(7, 0.9 + speed * 260),
+    gain: Math.min(0.2, speed * 9),
+  };
+}

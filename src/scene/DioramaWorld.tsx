@@ -33,11 +33,11 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export function computeBackdropWeights(progress: number): [number, number, number, number, number] {
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
-  const t12 = smoothstep(0.19, 0.25, p); // meadow -> grand canyon
-  const t23 = smoothstep(0.37, 0.43, p); // grand canyon -> open ocean
-  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.615 - 0.655)
-  const t34 = smoothstep(0.615, 0.655, p);
-  const t45 = smoothstep(0.86, 0.92, p); // extended flower meadow -> starry night
+  const t12 = smoothstep(0.18, 0.26, p); // meadow -> grand canyon (gentle wide blend)
+  const t23 = smoothstep(0.36, 0.44, p); // grand canyon -> open ocean
+  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.61 - 0.655)
+  const t34 = smoothstep(0.61, 0.655, p);
+  const t45 = smoothstep(0.85, 0.93, p); // extended flower meadow -> starry night
 
   const w1 = 1 - t12;
   const w2 = t12 * (1 - t23);
@@ -469,15 +469,16 @@ function OceanWaves() {
 function createCliffOverhangShape(isExit: boolean): THREE.Shape {
   const dir = isExit ? -1 : 1;
   const s = new THREE.Shape();
+  // Rocky cliff rising steeply on the cave side and extending wide across the mountainside
   s.moveTo(-2.2 * dir, 1.55);
-  s.lineTo(-1.55 * dir, 1.85);
-  s.lineTo(-0.85 * dir, 2.55);
-  s.lineTo(0.15 * dir, 3.6);
-  s.lineTo(1.6 * dir, 4.65);
-  s.lineTo(3.8 * dir, 5.1);
-  s.lineTo(5.6 * dir, 4.2);
-  s.lineTo(6.2 * dir, -2.2);
-  s.lineTo(1.15 * dir, -2.2);
+  s.lineTo(-1.55 * dir, 1.9);
+  s.lineTo(-0.85 * dir, 2.75);
+  s.lineTo(0.15 * dir, 4.1);
+  s.lineTo(1.8 * dir, 5.8);
+  s.lineTo(4.2 * dir, 7.2);
+  s.lineTo(18.0 * dir, 7.2);
+  s.lineTo(18.0 * dir, -3.2);
+  s.lineTo(1.15 * dir, -3.2);
   s.quadraticCurveTo(1.25 * dir, 1.35, -0.35 * dir, 1.48);
   s.quadraticCurveTo(-1.35 * dir, 1.52, -2.2 * dir, 1.55);
   s.closePath();
@@ -487,14 +488,14 @@ function createCliffOverhangShape(isExit: boolean): THREE.Shape {
 function createCliffBackWallShape(isExit: boolean): THREE.Shape {
   const dir = isExit ? -1 : 1;
   const s = new THREE.Shape();
-  s.moveTo(-2.6 * dir, -2.2);
+  s.moveTo(-2.6 * dir, -3.2);
   s.lineTo(-1.8 * dir, 0.9);
-  s.lineTo(-0.9 * dir, 2.35);
-  s.lineTo(0.35 * dir, 3.75);
-  s.lineTo(1.9 * dir, 4.8);
-  s.lineTo(4.2 * dir, 5.15);
-  s.lineTo(6.2 * dir, 4.25);
-  s.lineTo(6.4 * dir, -2.2);
+  s.lineTo(-0.9 * dir, 2.55);
+  s.lineTo(0.35 * dir, 4.2);
+  s.lineTo(1.9 * dir, 5.8);
+  s.lineTo(4.4 * dir, 7.2);
+  s.lineTo(18.0 * dir, 7.2);
+  s.lineTo(18.0 * dir, -3.2);
   s.closePath();
   return s;
 }
@@ -532,7 +533,7 @@ function MountainCavePortal({
     if (!groupRef.current) return;
     const offsetX = (anchorProgress - journeyStore.progress) * WORLD_SPAN;
     groupRef.current.position.x = offsetX;
-    groupRef.current.visible = Math.abs(offsetX) < 24;
+    groupRef.current.visible = Math.abs(offsetX) < 36;
   });
 
   return (
@@ -572,17 +573,122 @@ function MountainCavePortal({
   );
 }
 
+/**
+ * Tia nắng ấm nhẹ (trái vào buổi sáng Chặng 1, phải lúc hoàng hôn thảo nguyên hoa Chặng 4b)
+ * giúp ánh sáng trên tàu 3D hòa quyện với tranh nền Nano Banana.
+ */
+function AtmosphericSunbeam() {
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const beamColorRef = useRef(new THREE.Color('#fff2cf'));
+
+  const uniforms = useMemo(
+    () => ({
+      uColor: { value: new THREE.Color('#fff2cf') },
+      uOpacity: { value: 0 },
+      uSide: { value: -1 },
+    }),
+    []
+  );
+
+  useFrame(() => {
+    if (!matRef.current) return;
+    const atmo = computeAtmospherePalette(journeyStore.progress);
+    beamColorRef.current.set(atmo.sunbeamColor);
+    matRef.current.uniforms.uColor.value.copy(beamColorRef.current);
+    matRef.current.uniforms.uOpacity.value = atmo.sunbeamOpacity;
+    matRef.current.uniforms.uSide.value = atmo.sunbeamSide;
+    matRef.current.visible = atmo.sunbeamOpacity > 0.005;
+  });
+
+  return (
+    <mesh position={[0, 2.0, 1.45]}>
+      <planeGeometry args={[34, 18]} />
+      <shaderMaterial
+        ref={matRef}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        blending={THREE.AdditiveBlending}
+        vertexShader={`
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `}
+        fragmentShader={`
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          uniform float uSide;
+          varying vec2 vUv;
+
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            vec2 origin = vec2(uSide < 0.0 ? 0.12 : 0.88, 0.92);
+            vec2 delta = vUv - origin;
+            float dist = length(delta);
+            float radial = smoothstep(0.95, 0.05, dist);
+            float angle = atan(delta.y, delta.x);
+            float ray = 0.65 + 0.35 * sin(angle * 10.0 + uSide * 1.5);
+            float alpha = radial * ray * uOpacity;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `}
+      />
+    </mesh>
+  );
+}
+
+/**
+ * Lớp sương mờ dịu giữa ranh giới các chặng ngoài trời giúp chuyển cảnh mượt không gãy.
+ */
+function TransitionMistVeil() {
+  const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const veilColorRef = useRef(new THREE.Color('#ead4b8'));
+
+  useFrame(() => {
+    if (!matRef.current) return;
+    const atmo = computeAtmospherePalette(journeyStore.progress);
+    veilColorRef.current.set(atmo.transitionVeilColor);
+    matRef.current.color.copy(veilColorRef.current);
+    matRef.current.opacity = atmo.transitionVeilOpacity;
+    matRef.current.visible = atmo.transitionVeilOpacity > 0.005;
+  });
+
+  return (
+    <mesh position={[0, 2.0, 1.5]}>
+      <planeGeometry args={[32, 16]} />
+      <meshBasicMaterial
+        ref={matRef}
+        color="#ead4b8"
+        transparent
+        opacity={0}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
 export function DioramaWorld() {
   const farMountainsRef = useRef<THREE.Group>(null);
+  const stage1MountainsMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const midLayerRef = useRef<THREE.Group>(null);
   const trackTiesRef = useRef<THREE.InstancedMesh>(null);
   const tunnelOverlayMatRef = useRef<THREE.MeshBasicMaterial>(null);
-  const tunnelCeilingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const tunnelCeilingMatRef = useRef<THREE.ShaderMaterial>(null);
   const exitBloomMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const groundMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
+  const tunnelCeilingUniforms = useMemo(
+    () => ({
+      uOpacity: { value: 0 },
+    }),
+    []
+  );
+
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tempGroundTint = useMemo(() => new THREE.Color('#f4f9ee'), []);
+  const tempBrightBase = useMemo(() => new THREE.Color('#f7faf2'), []);
   const TIE_COUNT = 56;
 
   // Painterly Nano Banana tileable grass textures
@@ -701,35 +807,32 @@ export function DioramaWorld() {
     if (farMountainsRef.current) {
       farMountainsRef.current.position.x = computeParallaxX(p, 0.32);
     }
+    if (stage1MountainsMatRef.current) {
+      const mFade = 1 - smoothstep(0.18, 0.25, p);
+      stage1MountainsMatRef.current.opacity = 0.78 * mFade;
+      stage1MountainsMatRef.current.visible = mFade > 0.01;
+    }
     if (midLayerRef.current) {
       midLayerRef.current.position.x = computeParallaxX(p, 0.64);
     }
 
     if (tunnelOverlayMatRef.current) {
-      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.92;
+      tunnelOverlayMatRef.current.opacity = atmo.tunnelDarkness * 0.94;
     }
     if (tunnelCeilingMatRef.current) {
-      tunnelCeilingMatRef.current.opacity = atmo.tunnelDarkness * 0.95;
+      tunnelCeilingMatRef.current.uniforms.uOpacity.value = atmo.tunnelDarkness * 0.72;
+      tunnelCeilingMatRef.current.visible = atmo.tunnelDarkness > 0.005;
     }
     if (exitBloomMatRef.current) {
-      exitBloomMatRef.current.opacity = atmo.tunnelExitBloom * 0.46;
+      exitBloomMatRef.current.opacity = atmo.tunnelExitBloom * 0.44;
     }
 
-    // Scroll painterly foreground ground texture smoothly at railway speed & adapt color to canyon/ocean/night
+    // Scroll painterly foreground ground texture smoothly & harmonize tint naturally (dark in night, bright in day)
     groundGrassTex.offset.x = p * WORLD_SPAN * 0.93;
     if (groundMatRef.current) {
-      if (atmo.nightFactor > 0.2) {
-        tempGroundTint.set('#6d7d94');
-      } else if (atmo.oceanFactor > 0.25) {
-        // Coastal stone embankment along the sea
-        tempGroundTint.set('#7a8e99');
-      } else if (atmo.dustFactor > 0.25) {
-        // Warm dusty canyon earth
-        tempGroundTint.set('#cfa684');
-      } else {
-        tempGroundTint.set('#f4f9ee');
-      }
-      groundMatRef.current.color.lerp(tempGroundTint, 0.08);
+      const brightMix = 0.45 * Math.min(atmo.lightIntensity, 1.15) * (1 - atmo.nightFactor * 0.85);
+      tempGroundTint.set(atmo.hemiGroundColor).lerp(tempBrightBase, brightMix);
+      groundMatRef.current.color.copy(tempGroundTint);
     }
 
     if (trackTiesRef.current) {
@@ -750,10 +853,16 @@ export function DioramaWorld() {
       <SkyBackdrop />
       <StorybookBackdrop />
 
-      {/* === FAR PARALLAX LAYER (z = -10): Soft distant mountains for Stage 1 only === */}
+      {/* === FAR PARALLAX LAYER (z = -10): Soft distant mountains for Stage 1, dissolving softly into Stage 2 mist === */}
       <group ref={farMountainsRef} position={[0, -0.5, -10]}>
         <mesh geometry={stage1MountainsGeo}>
-          <meshStandardMaterial color="#8fa8ac" roughness={0.95} transparent opacity={0.78} />
+          <meshStandardMaterial
+            ref={stage1MountainsMatRef}
+            color="#8fa8ac"
+            roughness={0.95}
+            transparent
+            opacity={0.78}
+          />
         </mesh>
       </group>
 
@@ -790,8 +899,8 @@ export function DioramaWorld() {
       <OceanWaves />
 
       {/* === FOREGROUND PAINTED GROUND & RAILWAY TRACK === */}
-      <mesh position={[0, -2.05, 0.1]}>
-        <planeGeometry args={[40, 2.05]} />
+      <mesh position={[0, -2.35, 0.1]}>
+        <planeGeometry args={[44, 2.5]} />
         <meshStandardMaterial
           ref={groundMatRef}
           map={groundGrassTex}
@@ -816,9 +925,9 @@ export function DioramaWorld() {
       <MountainCavePortal anchorProgress={0.58} isExit={false} />
       <MountainCavePortal anchorProgress={0.68} isExit={true} />
 
-      {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
+      {/* === TUNNEL INTERIOR DARKENING (soft feathered gradient, no hard horizontal seam) === */}
       <mesh position={[0, 2.1, -0.35]}>
-        <planeGeometry args={[30, 16]} />
+        <planeGeometry args={[36, 18]} />
         <meshBasicMaterial
           ref={tunnelOverlayMatRef}
           color="#10141d"
@@ -827,14 +936,32 @@ export function DioramaWorld() {
           depthWrite={false}
         />
       </mesh>
-      <mesh position={[0, 3.65, 1.35]}>
-        <planeGeometry args={[30, 4.4]} />
-        <meshBasicMaterial
+      <mesh position={[0, 2.0, 1.35]}>
+        <planeGeometry args={[36, 18]} />
+        <shaderMaterial
           ref={tunnelCeilingMatRef}
-          color="#141821"
+          uniforms={tunnelCeilingUniforms}
           transparent
-          opacity={0}
           depthWrite={false}
+          vertexShader={`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `}
+          fragmentShader={`
+            uniform float uOpacity;
+            varying vec2 vUv;
+            void main() {
+              if (uOpacity <= 0.005) discard;
+              // Softly darkens upper rock roof & side edges while keeping train lamps crisp
+              float topDark = smoothstep(0.38, 0.85, vUv.y);
+              float edgeDark = smoothstep(0.28, 0.5, abs(vUv.x - 0.5));
+              float alpha = clamp(max(topDark, edgeDark * 0.75), 0.0, 1.0) * uOpacity;
+              gl_FragColor = vec4(0.06, 0.08, 0.12, alpha);
+            }
+          `}
         />
       </mesh>
       {/* Warm golden sunlight bloom washing gently across the screen when emerging from cave */}
@@ -848,6 +975,8 @@ export function DioramaWorld() {
           depthWrite={false}
         />
       </mesh>
+      <AtmosphericSunbeam />
+      <TransitionMistVeil />
     </group>
   );
 }

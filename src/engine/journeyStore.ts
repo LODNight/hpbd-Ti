@@ -11,6 +11,15 @@ export interface AtmospherePalette {
   skyBottom: string;
   fogColor: string;
   lightIntensity: number;
+  sunPosition: [number, number, number];
+  sunColor: string;
+  hemiSkyColor: string;
+  hemiGroundColor: string;
+  transitionVeilColor: string;
+  transitionVeilOpacity: number;
+  sunbeamColor: string;
+  sunbeamOpacity: number;
+  sunbeamSide: number;
   tunnelDarkness: number;
   /** Ánh sáng vàng dịu ùa ra khi tàu vừa thoát khỏi cửa hang sang thảo nguyên hoa */
   tunnelExitBloom: number;
@@ -114,18 +123,112 @@ interface PaletteStop {
   skyBottom: string;
   fogColor: string;
   lightIntensity: number;
+  sunPosition: [number, number, number];
+  sunColor: string;
+  hemiSkyColor: string;
+  hemiGroundColor: string;
 }
 
 const PALETTE_STOPS: PaletteStop[] = [
-  { at: 0.0, skyTop: '#b7d4df', skyBottom: '#f7efe1', fogColor: '#efeae0', lightIntensity: 1.15 },
-  { at: 0.15, skyTop: '#a8cfdc', skyBottom: '#f4eedf', fogColor: '#eaf0e7', lightIntensity: 1.2 },
-  { at: 0.33, skyTop: '#c49d7e', skyBottom: '#eddac3', fogColor: '#dfc6ab', lightIntensity: 1.05 },
-  { at: 0.45, skyTop: '#7e99ab', skyBottom: '#c9d7df', fogColor: '#b5c6d1', lightIntensity: 0.92 },
-  { at: 0.55, skyTop: '#4a5f73', skyBottom: '#8196a6', fogColor: '#697d8e', lightIntensity: 0.68 },
-  { at: 0.64, skyTop: '#1c222b', skyBottom: '#29303b', fogColor: '#1f242d', lightIntensity: 0.35 },
-  { at: 0.79, skyTop: '#c4dff0', skyBottom: '#fce8dc', fogColor: '#f6ebe2', lightIntensity: 1.28 },
-  { at: 0.92, skyTop: '#4e5478', skyBottom: '#c98f79', fogColor: '#7a687c', lightIntensity: 0.72 },
-  { at: 1.0, skyTop: '#1a2238', skyBottom: '#34415e', fogColor: '#252f47', lightIntensity: 0.45 },
+  {
+    at: 0.0,
+    skyTop: '#b7d4df',
+    skyBottom: '#f7efe1',
+    fogColor: '#efeae0',
+    lightIntensity: 1.15,
+    sunPosition: [-9, 5.5, 6],
+    sunColor: '#fff0cf',
+    hemiSkyColor: '#cfe5f2',
+    hemiGroundColor: '#89a878',
+  },
+  {
+    at: 0.15,
+    skyTop: '#a8cfdc',
+    skyBottom: '#f4eedf',
+    fogColor: '#eaf0e7',
+    lightIntensity: 1.2,
+    sunPosition: [-9, 5.5, 6],
+    sunColor: '#fff0cf',
+    hemiSkyColor: '#cfe5f2',
+    hemiGroundColor: '#89a878',
+  },
+  {
+    at: 0.33,
+    skyTop: '#c49d7e',
+    skyBottom: '#eddac3',
+    fogColor: '#dfc6ab',
+    lightIntensity: 1.05,
+    sunPosition: [-4, 11, 7],
+    sunColor: '#ffd6a3',
+    hemiSkyColor: '#e6c6a5',
+    hemiGroundColor: '#c49570',
+  },
+  {
+    at: 0.45,
+    skyTop: '#7e99ab',
+    skyBottom: '#c9d7df',
+    fogColor: '#b5c6d1',
+    lightIntensity: 0.92,
+    sunPosition: [-1, 9, 6],
+    sunColor: '#dce8f0',
+    hemiSkyColor: '#a6c0cf',
+    hemiGroundColor: '#6d8a99',
+  },
+  {
+    at: 0.55,
+    skyTop: '#4a5f73',
+    skyBottom: '#8196a6',
+    fogColor: '#697d8e',
+    lightIntensity: 0.68,
+    sunPosition: [2, 8, 5],
+    sunColor: '#9fb4c7',
+    hemiSkyColor: '#687d91',
+    hemiGroundColor: '#485c6b',
+  },
+  {
+    at: 0.64,
+    skyTop: '#1c222b',
+    skyBottom: '#29303b',
+    fogColor: '#1f242d',
+    lightIntensity: 0.35,
+    sunPosition: [0, 6, 4],
+    sunColor: '#4a5263',
+    hemiSkyColor: '#262c38',
+    hemiGroundColor: '#1d222b',
+  },
+  {
+    at: 0.79,
+    skyTop: '#c4dff0',
+    skyBottom: '#fce8dc',
+    fogColor: '#f6ebe2',
+    lightIntensity: 1.28,
+    sunPosition: [9.5, 4.8, 6.5],
+    sunColor: '#ffd89b',
+    hemiSkyColor: '#ffdcc4',
+    hemiGroundColor: '#94b57c',
+  },
+  {
+    at: 0.92,
+    skyTop: '#4e5478',
+    skyBottom: '#c98f79',
+    fogColor: '#7a687c',
+    lightIntensity: 0.72,
+    sunPosition: [7, 3.8, 5.5],
+    sunColor: '#e6a68a',
+    hemiSkyColor: '#63698f',
+    hemiGroundColor: '#4e5266',
+  },
+  {
+    at: 1.0,
+    skyTop: '#1a2238',
+    skyBottom: '#34415e',
+    fogColor: '#252f47',
+    lightIntensity: 0.45,
+    sunPosition: [-7, 8.5, 5],
+    sunColor: '#9eb8e0',
+    hemiSkyColor: '#283557',
+    hemiGroundColor: '#2c374f',
+  },
 ];
 
 export function computeAtmospherePalette(progress: number): AtmospherePalette {
@@ -142,11 +245,59 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
   const span = Math.max(next.at - prev.at, 0.0001);
   const t = smoothstep(0, 1, (p - prev.at) / span);
 
+  const sunPosition: [number, number, number] = [
+    prev.sunPosition[0] + (next.sunPosition[0] - prev.sunPosition[0]) * t,
+    prev.sunPosition[1] + (next.sunPosition[1] - prev.sunPosition[1]) * t,
+    prev.sunPosition[2] + (next.sunPosition[2] - prev.sunPosition[2]) * t,
+  ];
+
+  // Soft atmospheric mist veil cushioning the 3 open-air stage boundaries
+  const veil12 = bell(p, 0.18, 0.215, 0.225, 0.26);
+  const veil23 = bell(p, 0.36, 0.395, 0.405, 0.44);
+  const veil45 = bell(p, 0.84, 0.875, 0.885, 0.92);
+  let transitionVeilColor = '#ead4b8';
+  let transitionVeilOpacity = 0;
+  if (veil12 >= veil23 && veil12 >= veil45 && veil12 > 0) {
+    transitionVeilColor = '#ead4b8';
+    transitionVeilOpacity = veil12 * 0.22;
+  } else if (veil23 >= veil12 && veil23 >= veil45 && veil23 > 0) {
+    transitionVeilColor = '#cad8df';
+    transitionVeilOpacity = veil23 * 0.22;
+  } else if (veil45 > 0) {
+    transitionVeilColor = '#9a8aa0';
+    transitionVeilOpacity = veil45 * 0.22;
+  }
+
+  // Morning meadow beam (left -1) and golden-hour flower meadow beam (right +1)
+  const beamMorning = bell(p, 0.02, 0.08, 0.16, 0.21);
+  const beamGolden = bell(p, 0.7, 0.74, 0.83, 0.87);
+  let sunbeamColor = '#fff2cf';
+  let sunbeamOpacity = 0;
+  let sunbeamSide = -1;
+  if (beamGolden >= beamMorning && beamGolden > 0) {
+    sunbeamColor = '#ffd99e';
+    sunbeamOpacity = beamGolden * 0.32;
+    sunbeamSide = 1;
+  } else if (beamMorning > 0) {
+    sunbeamColor = '#fff2cf';
+    sunbeamOpacity = beamMorning * 0.24;
+    sunbeamSide = -1;
+  }
+
   return {
     skyTop: lerpHex(prev.skyTop, next.skyTop, t),
     skyBottom: lerpHex(prev.skyBottom, next.skyBottom, t),
     fogColor: lerpHex(prev.fogColor, next.fogColor, t),
     lightIntensity: prev.lightIntensity + (next.lightIntensity - prev.lightIntensity) * t,
+    sunPosition,
+    sunColor: lerpHex(prev.sunColor, next.sunColor, t),
+    hemiSkyColor: lerpHex(prev.hemiSkyColor, next.hemiSkyColor, t),
+    hemiGroundColor: lerpHex(prev.hemiGroundColor, next.hemiGroundColor, t),
+    transitionVeilColor,
+    transitionVeilOpacity,
+    sunbeamColor,
+    sunbeamOpacity,
+    sunbeamSide,
     dustFactor: bell(p, 0.21, 0.26, 0.37, 0.41),
     // Keep ocean alive smoothly until the train is sheltered inside the mountain cliff (0.61)
     oceanFactor: bell(p, 0.39, 0.42, 0.575, 0.61),
@@ -183,12 +334,12 @@ export function computeMemoryTransform(
   const x = normX * viewportW;
 
   // Larger centered newspaper cards gliding cleanly across the middle band (between top dialogue and bottom-edge train)
-  const estimatedCardH = Math.min(viewportH * 0.44, 240);
-  const minTopY = Math.max(46, viewportH * 0.14);
+  const estimatedCardH = Math.min(viewportH * 0.4, 220);
+  const minTopY = Math.max(66, viewportH * 0.175);
   const maxTopY = Math.max(minTopY, viewportH * 0.72 - estimatedCardH);
   const centerTopY = (minTopY + maxTopY) * 0.5;
-  const jitter = ((photo.laneY - 0.18) / 0.16) * Math.min(viewportH * 0.06, 22);
-  const riseOffset = (1 - Math.abs(rel)) * -8 + Math.sin(rel * Math.PI) * 5;
+  const jitter = ((photo.laneY - 0.18) / 0.16) * Math.min(viewportH * 0.04, 16);
+  const riseOffset = (1 - Math.abs(rel)) * -6 + Math.sin(rel * Math.PI) * 4;
   const y = Math.min(Math.max(centerTopY + jitter + riseOffset, minTopY), maxTopY);
 
   const rotateDeg = photo.tiltDeg - rel * 6;

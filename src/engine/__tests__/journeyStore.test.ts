@@ -76,6 +76,24 @@ describe('journeyStore pure math', () => {
     const night = computeAtmospherePalette(0.96);
     expect(night.nightFactor).toBeGreaterThan(0.8);
     expect(night.fireflyFactor).toBeGreaterThan(0.6);
+
+    // Sun direction tracks morning (left) -> golden hour (right)
+    const morning = computeAtmospherePalette(0.12);
+    expect(morning.sunPosition[0]).toBeLessThan(0);
+    expect(flowers.sunPosition[0]).toBeGreaterThan(0);
+
+    // Transition mist veil cushions stage boundaries without obscuring midpoints
+    for (const boundary of [0.22, 0.4, 0.88]) {
+      const veil = computeAtmospherePalette(boundary);
+      expect(veil.transitionVeilOpacity).toBeGreaterThan(0.1);
+      expect(veil.transitionVeilOpacity).toBeLessThanOrEqual(0.25);
+    }
+    for (const midpoint of [0.12, 0.5, 0.78]) {
+      expect(computeAtmospherePalette(midpoint).transitionVeilOpacity).toBe(0);
+    }
+
+    // Golden-hour sunbeam active in Stage 4b
+    expect(computeAtmospherePalette(0.78).sunbeamOpacity).toBeGreaterThan(0.15);
   });
 
   it('keeps larger centered memory cards cleanly above the lowered train on 844x390', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 import { Train3D } from './Train3D';
@@ -9,33 +9,55 @@ import { WeatherEffects } from './WeatherEffects';
 
 function SceneLighting() {
   const ambientRef = useRef<THREE.AmbientLight>(null);
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
   const dirRef = useRef<THREE.DirectionalLight>(null);
-  const tempColorRef = useRef(new THREE.Color());
+  const fogColorRef = useRef(new THREE.Color());
+  const sunColorRef = useRef(new THREE.Color());
+  const hemiSkyRef = useRef(new THREE.Color());
+  const hemiGroundRef = useRef(new THREE.Color());
+  const { camera } = useThree();
+
+  // Keep camera level horizontally so the train sits cleanly near the bottom edge
+  // and the 58%-horizon backdrops fill 100% of the viewport down to the bottom edge.
+  useEffect(() => {
+    camera.lookAt(0, 2.08, 0);
+  }, [camera]);
 
   useFrame(({ scene }) => {
     const atmo = computeAtmospherePalette(journeyStore.progress);
-    const dim = 1 - atmo.tunnelDarkness * 0.72;
+    const dim = 1 - atmo.tunnelDarkness * 0.74;
     if (ambientRef.current) {
-      ambientRef.current.intensity = (0.55 + atmo.lightIntensity * 0.35) * dim;
+      ambientRef.current.intensity = (0.35 + atmo.lightIntensity * 0.22) * dim;
+    }
+    if (hemiRef.current) {
+      hemiSkyRef.current.set(atmo.hemiSkyColor);
+      hemiGroundRef.current.set(atmo.hemiGroundColor);
+      hemiRef.current.color.copy(hemiSkyRef.current);
+      hemiRef.current.groundColor.copy(hemiGroundRef.current);
+      hemiRef.current.intensity = (0.55 + atmo.lightIntensity * 0.25) * dim;
     }
     if (dirRef.current) {
-      dirRef.current.intensity = atmo.lightIntensity * 0.9 * dim;
+      dirRef.current.position.set(atmo.sunPosition[0], atmo.sunPosition[1], atmo.sunPosition[2]);
+      sunColorRef.current.set(atmo.sunColor);
+      dirRef.current.color.copy(sunColorRef.current);
+      dirRef.current.intensity = atmo.lightIntensity * 0.92 * dim;
     }
     if (scene.fog instanceof THREE.Fog) {
-      tempColorRef.current.set(atmo.fogColor);
-      scene.fog.color.copy(tempColorRef.current);
+      fogColorRef.current.set(atmo.fogColor);
+      scene.fog.color.copy(fogColorRef.current);
     }
   });
 
   return (
     <>
       <fog attach="fog" args={['#efeae0', 14, 34]} />
-      <ambientLight ref={ambientRef} intensity={0.85} color="#fff7ec" />
+      <ambientLight ref={ambientRef} intensity={0.6} color="#fff7ec" />
+      <hemisphereLight ref={hemiRef} args={['#cfe5f2', '#89a878', 0.85]} />
       <directionalLight
         ref={dirRef}
-        position={[6, 10, 8]}
-        intensity={1.1}
-        color="#fff2dc"
+        position={[-9, 5.5, 6]}
+        intensity={1.05}
+        color="#fff0cf"
       />
     </>
   );
