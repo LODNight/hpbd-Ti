@@ -141,10 +141,10 @@ export const OPENING_GREETING: OpeningGreetingConfig = {
   ticketEyebrow: 'Vé lên tàu · Ga Khởi Hành',
   lines: [
     'Chào em, Ti!',
-    'Anh có chuẩn bị một chuyến đi nho nhỏ dành riêng cho em nè.',
-    'Trên chuyến tàu này, anh muốn cùng em ghé qua một vài miền ký ức, nhìn lại những khoảnh khắc đáng nhớ và kể em nghe một vài điều nữa.',
-    'Có thể hành trình sẽ hơi dài một chút hehee, nhưng anh hy vọng em sẽ thích những điều đang chờ mình ở phía trước.',
-    'Mình lên tàu nhé?',
+    'Anh có chuẩn bị trước một chuyến đi nho nhỏ dành riêng cho em nè.',
+    'Anh muốn cùng em ghé qua một vài ký ức, nhìn lại những khoảnh khắc đáng nhớ và kể cho em nghe một vài điều nữa.',
+    'Có thể hành trình sẽ hơi dài một chút hehee, nhưng anh hy vọng em sẽ thích nhóoo.',
+    'Mình go go thui nào!!!',
   ],
   hint: 'Kéo sang trái để bắt đầu chuyến đi',
 };
