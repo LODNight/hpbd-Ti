@@ -55,8 +55,12 @@ export interface AtmospherePalette {
   sunbeamOpacity: number;
   sunbeamSide: number;
   tunnelDarkness: number;
-  /** Ánh sáng vàng dịu ùa ra khi tàu vừa thoát khỏi cửa hang sang thảo nguyên hoa */
+  /** Ánh sáng dịu nhẹ khi ra khỏi đường hầm Chặng 2 tiến vào sân ga vách đá */
   tunnelExitBloom: number;
+  /** Không gian Hang Pha Lê Phát Sáng ở Chặng 3 (0.454 -> 0.568) */
+  crystalCaveFactor: number;
+  /** Ánh sáng tự nhiên ùa vào khi thoát khỏi Hang Pha Lê ra đường ray ngoài trời Chặng 3 */
+  crystalExitLight: number;
   nightFactor: number;
   dustFactor: number;
   oceanFactor: number;
@@ -155,10 +159,31 @@ export function getAdjacentMilestoneProgress(progress: number, dir: -1 | 1): num
   return 0;
 }
 
-const STATION_ARRIVE_RADIUS = 0.014;
-const STATION_IDLE_RADIUS = 0.011;
-const STATION_EXIT_RADIUS = 0.021;
-const STATION_REARM_RADIUS = 0.028;
+const STATION_REARM_RADIUS = 0.025;
+
+/**
+ * Hệ số hiển thị ảnh kỷ niệm theo vị trí trên hành trình [0..1] (hỗ trợ cả kéo xuôi & ngược):
+ * - Zone A (trong chặng): 1.0
+ * - Zone B (tiếp cận bến ga): giảm mượt 1 -> 0
+ * - Zone C (bên trong sân ga [entryBoundary, exitBoundary]): 0.0 tuyệt đối
+ * - Zone D (rời bến ga): tăng mượt 0 -> 1
+ */
+export function computeStationPhotoMask(progress: number): number {
+  const p = clampProgress(progress);
+  if (p < 0.02 || p >= 0.96) return 0;
+  if (p < 0.026) return smoothstep(0.02, 0.026, p);
+
+  for (const s of CHAPTER_STATIONS) {
+    if (p >= s.entryBoundary && p <= s.exitBoundary) return 0;
+    if (p > s.approachStart && p < s.entryBoundary) {
+      return 1 - smoothstep(s.approachStart, s.entryBoundary, p);
+    }
+    if (p > s.exitBoundary && p < s.revealEnd) {
+      return smoothstep(s.exitBoundary, s.revealEnd, p);
+    }
+  }
+  return 1;
+}
 
 /**
  * Máy trạng thái chuyển tiếp giữa hành trình và 5 bến ga chặng với vùng trễ (hysteresis),
@@ -196,10 +221,12 @@ export function advanceStationState(
   let bestDist = Infinity;
   for (const s of CHAPTER_STATIONS) {
     if (s.id === dismissedId) continue;
-    const dist = Math.abs(p - s.anchorProgress);
-    if (dist <= STATION_ARRIVE_RADIUS && dist < bestDist) {
-      bestDist = dist;
-      nearestStation = s;
+    if (p >= s.approachStart && p <= s.exitBoundary) {
+      const dist = Math.abs(p - s.anchorProgress);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearestStation = s;
+      }
     }
   }
 
@@ -212,12 +239,13 @@ export function advanceStationState(
       lastCue = { seq: cueSeq, stationId: nearestStation.id, kind: 'arrive' };
     }
   } else if (phase === 'arriving') {
-    if (!activeStation || Math.abs(p - activeStation.anchorProgress) > STATION_EXIT_RADIUS) {
+    if (!activeStation || p < activeStation.approachStart - 0.006 || p > activeStation.revealEnd + 0.006) {
       activeId = null;
       phase = 'traveling';
       idleElapsed = 0;
     } else if (
-      Math.abs(p - activeStation.anchorProgress) <= STATION_IDLE_RADIUS &&
+      p >= activeStation.entryBoundary &&
+      p <= activeStation.exitBoundary &&
       speed < 0.0022
     ) {
       phase = 'idle';
@@ -227,7 +255,10 @@ export function advanceStationState(
     if (!activeStation) {
       phase = 'traveling';
       idleElapsed = 0;
-    } else if (Math.abs(p - activeStation.anchorProgress) > 0.015) {
+    } else if (
+      p < activeStation.entryBoundary - 0.004 ||
+      p > activeStation.exitBoundary + 0.004
+    ) {
       phase = 'departing';
       dismissedId = activeStation.id;
       idleElapsed = 0;
@@ -237,7 +268,7 @@ export function advanceStationState(
       idleElapsed += safeDt;
     }
   } else if (phase === 'departing') {
-    if (!activeStation || Math.abs(p - activeStation.anchorProgress) > STATION_EXIT_RADIUS) {
+    if (!activeStation || p < activeStation.approachStart - 0.006 || p > activeStation.revealEnd + 0.006) {
       activeId = null;
       phase = 'traveling';
       idleElapsed = 0;
@@ -342,7 +373,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#89a878',
   },
   {
-    at: 0.205,
+    at: 0.19,
     skyTop: '#c49d7e',
     skyBottom: '#eddac3',
     fogColor: '#dfc6ab',
@@ -353,7 +384,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#c49570',
   },
   {
-    at: 0.285,
+    at: 0.27,
     skyTop: '#7e99ab',
     skyBottom: '#c9d7df',
     fogColor: '#b5c6d1',
@@ -364,7 +395,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#6d8a99',
   },
   {
-    at: 0.365,
+    at: 0.34,
     skyTop: '#4a5f73',
     skyBottom: '#8196a6',
     fogColor: '#697d8e',
@@ -375,7 +406,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#485c6b',
   },
   {
-    at: 0.44,
+    at: 0.395,
     skyTop: '#1c222b',
     skyBottom: '#29303b',
     fogColor: '#1f242d',
@@ -386,18 +417,29 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#1d222b',
   },
   {
-    at: 0.474,
+    at: 0.441,
     skyTop: '#7a838c',
     skyBottom: '#b8bdc2',
     fogColor: '#9da4ab',
-    lightIntensity: 0.78,
+    lightIntensity: 0.82,
     sunPosition: [-2, 8, 6],
     sunColor: '#d9dfe6',
     hemiSkyColor: '#9ca5b0',
     hemiGroundColor: '#66635e',
   },
   {
-    at: 0.58,
+    at: 0.505,
+    skyTop: '#2e3f5c',
+    skyBottom: '#6f678f',
+    fogColor: '#485278',
+    lightIntensity: 0.78,
+    sunPosition: [1, 7, 5],
+    sunColor: '#e8d8ff',
+    hemiSkyColor: '#8eb8e5',
+    hemiGroundColor: '#5c5475',
+  },
+  {
+    at: 0.615,
     skyTop: '#c4dff0',
     skyBottom: '#fce8dc',
     fogColor: '#f6ebe2',
@@ -408,7 +450,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#94b57c',
   },
   {
-    at: 0.73,
+    at: 0.74,
     skyTop: '#4e5478',
     skyBottom: '#c98f79',
     fogColor: '#7a687c',
@@ -419,7 +461,7 @@ const PALETTE_STOPS: PaletteStop[] = [
     hemiGroundColor: '#4e5266',
   },
   {
-    at: 0.87,
+    at: 0.88,
     skyTop: '#1e2742',
     skyBottom: '#384566',
     fogColor: '#28334e',
@@ -456,9 +498,9 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
   const span = Math.max(next.at - prev.at, 0.0001);
   const t = smoothstep(0, 1, (p - prev.at) / span);
 
-  // Biến weatherIntensity [0..1] thống nhất điều khiển đồng bộ Chặng 2 Phase B (biển lặng -> giông bão)
-  const weatherIntensity = bell(p, 0.305, 0.355, 0.39, 0.42);
-  const oceanFactor = bell(p, 0.26, 0.285, 0.395, 0.425);
+  // Biến weatherIntensity [0..1] thống nhất điều khiển đồng bộ Chặng 2B (biển lặng -> giông bão)
+  const weatherIntensity = bell(p, 0.278, 0.322, 0.358, 0.384);
+  const oceanFactor = bell(p, 0.238, 0.262, 0.362, 0.388);
 
   const sunPosition: [number, number, number] = [
     prev.sunPosition[0] + (next.sunPosition[0] - prev.sunPosition[0]) * t,
@@ -467,9 +509,9 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
   ];
 
   // Sương mờ nhẹ làm êm 3 ranh giới chuyển cảnh ngoài trời
-  const veil12 = bell(p, 0.115, 0.138, 0.144, 0.168);
-  const veil23 = bell(p, 0.245, 0.268, 0.274, 0.298);
-  const veil45 = bell(p, 0.645, 0.668, 0.674, 0.7);
+  const veil12 = bell(p, 0.115, 0.128, 0.133, 0.152);
+  const veil23 = bell(p, 0.228, 0.242, 0.248, 0.265);
+  const veil45 = bell(p, 0.66, 0.674, 0.68, 0.7);
   let transitionVeilColor = '#ead4b8';
   let transitionVeilOpacity = 0;
   if (veil12 >= veil23 && veil12 >= veil45 && veil12 > 0) {
@@ -483,9 +525,9 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     transitionVeilOpacity = veil45 * 0.22;
   }
 
-  // Tia nắng buổi sáng (trái -1) và thảo nguyên hoa hoàng hôn (phải +1)
-  const beamMorning = bell(p, 0.015, 0.05, 0.11, 0.14);
-  const beamGolden = bell(p, 0.49, 0.53, 0.63, 0.67);
+  // Tia nắng buổi sáng (trái -1) và thảo nguyên hoa Chặng 3 ngoài trời (phải +1)
+  const beamMorning = bell(p, 0.015, 0.045, 0.095, 0.125);
+  const beamGolden = bell(p, 0.565, 0.59, 0.65, 0.68);
   let sunbeamColor = '#fff2cf';
   let sunbeamOpacity = 0;
   let sunbeamSide = -1;
@@ -526,20 +568,23 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     sunbeamColor,
     sunbeamOpacity,
     sunbeamSide,
-    dustFactor: bell(p, 0.135, 0.17, 0.245, 0.275),
+    dustFactor: bell(p, 0.128, 0.155, 0.225, 0.252),
     oceanFactor,
     weatherIntensity,
     rainFactor: weatherIntensity,
-    tunnelDarkness: bell(p, 0.392, 0.415, 0.442, 0.46),
-    tunnelExitBloom: bell(p, 0.478, 0.492, 0.502, 0.535),
-    petalFactor: bell(p, 0.48, 0.51, 0.65, 0.685),
-    nightFactor: smoothstep(0.66, 0.72, p),
-    fireflyFactor: smoothstep(0.67, 0.73, p) * (1 - smoothstep(0.955, 0.99, p) * 0.65),
+    tunnelDarkness: bell(p, 0.362, 0.382, 0.408, 0.426),
+    tunnelExitBloom: bell(p, 0.422, 0.432, 0.436, 0.448),
+    crystalCaveFactor: bell(p, 0.454, 0.478, 0.542, 0.568),
+    crystalExitLight: bell(p, 0.542, 0.562, 0.574, 0.605),
+    petalFactor: bell(p, 0.562, 0.585, 0.665, 0.692),
+    nightFactor: smoothstep(0.675, 0.73, p),
+    fireflyFactor: smoothstep(0.685, 0.735, p) * (1 - smoothstep(0.955, 0.99, p) * 0.6),
   };
 }
 
 /**
- * Tính vị trí "tờ báo bay lên" trong dải giữa màn hình (giữa thanh thoại trên và tàu ở đáy).
+ * Tính vị trí "tờ báo bay lên" trong dải giữa màn hình, nhân thêm computeStationPhotoMask
+ * để ảnh mờ dần khi tiến vào bến ga (Zone B) và biến mất 100% trong sân ga (Zone C).
  */
 export function computeMemoryTransform(
   photo: MemoryPhoto,
@@ -547,6 +592,11 @@ export function computeMemoryTransform(
   viewportW: number,
   viewportH: number
 ): MemoryTransform {
+  const stationMask = computeStationPhotoMask(progress);
+  if (stationMask <= 0.01) {
+    return { visible: false, x: 0, y: 0, rotateDeg: photo.tiltDeg, scale: 0.9, opacity: 0 };
+  }
+
   const windowHalf = 0.0165;
   const rel = (progress - photo.appearAt) / windowHalf;
   if (rel < -1.15 || rel > 1.15) {
@@ -568,7 +618,7 @@ export function computeMemoryTransform(
   const scale = 0.88 + (1 - Math.min(Math.abs(rel), 1)) * 0.14;
   const fadeIn = smoothstep(-1.12, -0.55, rel);
   const fadeOut = 1 - smoothstep(0.55, 1.12, rel);
-  const opacity = Math.max(0, Math.min(1, fadeIn * fadeOut));
+  const opacity = Math.max(0, Math.min(1, fadeIn * fadeOut)) * stationMask;
 
   return {
     visible: opacity > 0.01,
@@ -591,7 +641,7 @@ export function computeStage5DoorProgress(
   if (atFinalStop) {
     return Math.min(1, currentDoor + safeDt * 0.72);
   }
-  if (progress < 0.94) {
+  if (progress < 0.95) {
     return Math.max(0, currentDoor - safeDt * 2.2);
   }
   return currentDoor;
@@ -609,7 +659,7 @@ export function advanceEndingTimeline(
 ): EndingTimelineSnapshot {
   const safeDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0.016, 0.001), 0.05);
 
-  if (progress < 0.94) {
+  if (progress < 0.95) {
     const closingDoor = Math.max(0, prev.doorOpenProgress - safeDt * 2.2);
     return {
       endingPhase: 'idle',
@@ -708,6 +758,7 @@ class JourneyStore {
   stationOverlayDismissed = false;
   cueSeq = 0;
   lastStationCue: StationCueEvent | null = null;
+  photoInteractSeq = 0;
   masterVolume = 1;
 
   // === Ending Timeline State ===
@@ -779,6 +830,11 @@ class JourneyStore {
     this.notify();
   }
 
+  emitPhotoOpenCue(): void {
+    this.photoInteractSeq += 1;
+    this.notify();
+  }
+
   setMasterVolume(vol: number): void {
     this.masterVolume = Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 1;
     this.notify();
@@ -835,6 +891,7 @@ class JourneyStore {
     this.stationOverlayDismissed = false;
     this.cueSeq = 0;
     this.lastStationCue = null;
+    this.photoInteractSeq = 0;
 
     this.endingPhase = 'idle';
     this.endingElapsed = 0;

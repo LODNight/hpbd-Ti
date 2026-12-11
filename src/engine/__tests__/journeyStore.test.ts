@@ -8,6 +8,7 @@ import {
   computeAtmospherePalette,
   computeMemoryTransform,
   computeStage5DoorProgress,
+  computeStationPhotoMask,
   getAdjacentMilestoneProgress,
   getDialogueAtProgress,
   getStageAtProgress,
@@ -47,10 +48,10 @@ describe('journeyStore state & physics', () => {
   it('resolves stage id across all 9 segments', () => {
     expect(getStageAtProgress(0.01)).toBe('station-start');
     expect(getStageAtProgress(0.08)).toBe('meadow');
-    expect(getStageAtProgress(0.2)).toBe('mountains');
-    expect(getStageAtProgress(0.33)).toBe('storm');
-    expect(getStageAtProgress(0.44)).toBe('tunnel');
-    expect(getStageAtProgress(0.58)).toBe('flowers');
+    expect(getStageAtProgress(0.19)).toBe('mountains');
+    expect(getStageAtProgress(0.3)).toBe('storm');
+    expect(getStageAtProgress(0.4)).toBe('tunnel');
+    expect(getStageAtProgress(0.55)).toBe('flowers');
     expect(getStageAtProgress(0.73)).toBe('birthday');
     expect(getStageAtProgress(0.88)).toBe('special');
     expect(getStageAtProgress(0.98)).toBe('station-end');
@@ -63,54 +64,77 @@ describe('journeyStore state & physics', () => {
     expect(beat?.stageId).toBe('meadow');
   });
 
-  it('computes atmosphere factors for canyon dust, calm-to-storm ocean, tunnel, flower meadow, and nightfall', () => {
-    const canyon = computeAtmospherePalette(0.205);
+  it('computes atmosphere factors for canyon dust, storm, tunnel, Crystal Cave, outdoor meadow, and nightfall', () => {
+    const canyon = computeAtmospherePalette(0.19);
     expect(canyon.dustFactor).toBeGreaterThan(0.8);
 
-    const calmSea = computeAtmospherePalette(0.285);
+    const calmSea = computeAtmospherePalette(0.265);
     expect(calmSea.oceanFactor).toBeGreaterThan(0.8);
     expect(calmSea.rainFactor).toBe(0);
 
-    const storm = computeAtmospherePalette(0.365);
+    const storm = computeAtmospherePalette(0.34);
     expect(storm.oceanFactor).toBeGreaterThan(0.8);
     expect(storm.rainFactor).toBeGreaterThan(0.8);
 
-    const tunnel = computeAtmospherePalette(0.435);
+    const tunnel = computeAtmospherePalette(0.395);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
     expect(tunnel.tunnelExitBloom).toBe(0);
 
-    // Ga Những vất vả sits cleanly outside tunnel darkness
-    const hardshipStationAtmo = computeAtmospherePalette(0.474);
+    // GA NHỮNG VẤT VẢ sits cleanly outside tunnel darkness
+    const hardshipStationAtmo = computeAtmospherePalette(0.441);
     expect(hardshipStationAtmo.tunnelDarkness).toBe(0);
 
-    const exitBloom = computeAtmospherePalette(0.495);
-    expect(exitBloom.tunnelExitBloom).toBeGreaterThan(0.8);
+    // Chapter 03 luminous Crystal Cave -> Cave Exit -> Short Outdoor Meadow
+    const crystalCave = computeAtmospherePalette(0.51);
+    expect(crystalCave.crystalCaveFactor).toBeGreaterThan(0.8);
+    expect(crystalCave.tunnelDarkness).toBe(0);
 
-    const flowers = computeAtmospherePalette(0.58);
-    expect(flowers.tunnelDarkness).toBeLessThan(0.1);
-    expect(flowers.petalFactor).toBeGreaterThan(0.7);
+    const caveExit = computeAtmospherePalette(0.562);
+    expect(caveExit.crystalExitLight).toBeGreaterThan(0.8);
+
+    const flowersOutdoor = computeAtmospherePalette(0.615);
+    expect(flowersOutdoor.crystalCaveFactor).toBe(0);
+    expect(flowersOutdoor.petalFactor).toBeGreaterThan(0.7);
 
     const night = computeAtmospherePalette(0.76);
     expect(night.nightFactor).toBeGreaterThan(0.8);
     expect(night.fireflyFactor).toBeGreaterThan(0.6);
 
     // Sun direction tracks morning (left) -> golden hour (right)
-    const morning = computeAtmospherePalette(0.08);
+    const morning = computeAtmospherePalette(0.07);
     expect(morning.sunPosition[0]).toBeLessThan(0);
-    expect(flowers.sunPosition[0]).toBeGreaterThan(0);
+    expect(flowersOutdoor.sunPosition[0]).toBeGreaterThan(0);
 
     // Transition mist veil cushions stage boundaries without obscuring midpoints
-    for (const boundary of [0.14, 0.27, 0.67]) {
+    for (const boundary of [0.13, 0.245, 0.675]) {
       const veil = computeAtmospherePalette(boundary);
       expect(veil.transitionVeilOpacity).toBeGreaterThan(0.1);
       expect(veil.transitionVeilOpacity).toBeLessThanOrEqual(0.25);
     }
-    for (const midpoint of [0.08, 0.35, 0.58]) {
+    for (const midpoint of [0.07, 0.34, 0.615]) {
       expect(computeAtmospherePalette(midpoint).transitionVeilOpacity).toBe(0);
     }
 
-    // Golden-hour sunbeam active in Part 3 flower meadow
-    expect(computeAtmospherePalette(0.58).sunbeamOpacity).toBeGreaterThan(0.15);
+    // Golden-hour sunbeam active in Part 3 outdoor meadow
+    expect(computeAtmospherePalette(0.615).sunbeamOpacity).toBeGreaterThan(0.15);
+  });
+
+  it('hides all photos inside all 5 station zones (Zone C = 0) and preserves 1.0 at all 132 photo peaks', () => {
+    for (const station of CHAPTER_STATIONS) {
+      expect(computeStationPhotoMask(station.entryBoundary)).toBe(0);
+      expect(computeStationPhotoMask(station.anchorProgress)).toBe(0);
+      expect(computeStationPhotoMask(station.exitBoundary)).toBe(0);
+
+      // Reversing or approaching smoothly masks Zone B & Zone D symmetrically
+      const midApproach = (station.approachStart + station.entryBoundary) * 0.5;
+      const maskB = computeStationPhotoMask(midApproach);
+      expect(maskB).toBeGreaterThan(0.1);
+      expect(maskB).toBeLessThan(0.9);
+    }
+
+    for (const photo of MEMORY_PHOTOS) {
+      expect(computeStationPhotoMask(photo.appearAt)).toBeCloseTo(1, 3);
+    }
   });
 
   it('keeps drifting memory cards cleanly above the lowered train on 844x390', () => {
@@ -210,18 +234,18 @@ describe('journeyStore state & physics', () => {
     expect(st.stationPhase).toBe('idle');
     expect(st.cueSeq).toBe(1);
 
-    // Drag past departure boundary -> departing + 1 depart cue
-    st = advanceStationState(st, firstStation.anchorProgress + 0.017, 0.005, 0.016);
+    // Drag past station exit boundary -> departing + 1 depart cue
+    st = advanceStationState(st, firstStation.exitBoundary + 0.005, 0.005, 0.016);
     expect(st.stationPhase).toBe('departing');
     expect(st.dismissedStationId).toBe(firstStation.id);
     expect(st.cueSeq).toBe(2);
     expect(st.lastStationCue?.kind).toBe('depart');
 
-    // Clear station exit radius -> back to traveling; revisiting later rearms arrive cue cleanly
-    st = advanceStationState(st, firstStation.anchorProgress + 0.03, 0.005, 0.016);
+    // Clear reveal boundary -> back to traveling; reversing back inside zone rearms arrive cue once
+    st = advanceStationState(st, firstStation.revealEnd + 0.015, 0.005, 0.016);
     expect(st.stationPhase).toBe('traveling');
     expect(st.dismissedStationId).toBeNull();
-    st = advanceStationState(st, firstStation.anchorProgress, 0.003, 0.016);
+    st = advanceStationState(st, firstStation.anchorProgress, -0.003, 0.016);
     expect(st.stationPhase).toBe('arriving');
     expect(st.cueSeq).toBe(3);
 

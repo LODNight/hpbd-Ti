@@ -11,47 +11,56 @@ describe('useJourneyAudio and multi-layer adaptive mix', () => {
     expect(ticketIntro.stationAmbienceGain).toBeGreaterThan(0.1);
     expect(ticketIntro.birdGain).toBeGreaterThan(0.2);
 
-    const meadow = computeAudioMix(0.08);
+    const meadow = computeAudioMix(0.065);
     expect(meadow.birdGain).toBeGreaterThan(0.4);
     expect(meadow.rainGain).toBe(0);
     expect(meadow.musicGain).toBeGreaterThanOrEqual(0.5);
     expect(meadow.lowPassHz).toBeGreaterThanOrEqual(12000);
 
-    const canyon = computeAudioMix(0.205);
+    const canyon = computeAudioMix(0.19);
     expect(canyon.windGain).toBeGreaterThan(0.1);
     expect(canyon.windGain).toBeLessThanOrEqual(0.2);
     expect(canyon.windToneHz).toBeGreaterThanOrEqual(400);
     expect(canyon.windToneHz).toBeLessThanOrEqual(550);
 
-    const calmSea = computeAudioMix(0.285);
+    const calmSea = computeAudioMix(0.265);
     expect(calmSea.oceanGain).toBeGreaterThan(0.1);
     expect(calmSea.oceanGain).toBeLessThanOrEqual(0.2);
     expect(calmSea.rainGain).toBe(0);
     expect(calmSea.thunderEnabled).toBe(false);
 
-    const storm = computeAudioMix(0.365);
+    const storm = computeAudioMix(0.34);
     expect(storm.oceanGain).toBeGreaterThan(calmSea.oceanGain);
     expect(storm.oceanGain).toBeLessThanOrEqual(0.35);
     expect(storm.rainGain).toBeGreaterThan(0.1);
     expect(storm.rainGain).toBeLessThanOrEqual(0.18);
     expect(storm.thunderEnabled).toBe(true);
 
-    const tunnel = computeAudioMix(0.435);
+    const tunnel = computeAudioMix(0.395);
     expect(tunnel.tunnelGain).toBeGreaterThan(0.3);
     expect(tunnel.lowPassHz).toBeLessThan(7000);
     expect(tunnel.chapterMusicProfile).toBe('hardship');
 
-    const flowers = computeAudioMix(0.58);
-    expect(flowers.birdGain).toBeGreaterThan(0.3);
-    expect(flowers.tunnelGain).toBe(0);
-    expect(flowers.chapterMusicProfile).toBe('happiness');
+    // Chapter 03 sequence: Luminous Crystal Cave -> Short Outdoor Meadow -> GA NIỀM VUI CỦA EM
+    const crystalCave = computeAudioMix(0.51);
+    expect(crystalCave.crystalCaveGain).toBeGreaterThan(0.2);
+    expect(crystalCave.chapterMusicProfile).toBe('crystal-cave');
+    expect(crystalCave.birdGain).toBeLessThan(0.1);
+    expect(crystalCave.stationAmbienceGain).toBe(0);
+
+    const outdoorFlowers = computeAudioMix(0.615);
+    expect(outdoorFlowers.crystalCaveGain).toBe(0);
+    expect(outdoorFlowers.birdGain).toBeGreaterThan(0.3);
+    expect(outdoorFlowers.tunnelGain).toBe(0);
+    expect(outdoorFlowers.chapterMusicProfile).toBe('happiness');
+    expect(outdoorFlowers.stationAmbienceGain).toBe(0);
 
     const stationIdle = computeAudioMix(0.665, 'idle', 'station-happiness', false);
     expect(stationIdle.isStationIdle).toBe(true);
     expect(stationIdle.stationAmbienceGain).toBeGreaterThan(0.2);
-    expect(stationIdle.musicGain).toBeLessThan(flowers.musicGain);
+    expect(stationIdle.musicGain).toBeLessThan(outdoorFlowers.musicGain);
 
-    const birthdayNight = computeAudioMix(0.76);
+    const birthdayNight = computeAudioMix(0.75);
     expect(birthdayNight.musicGain).toBeLessThan(0.4);
     expect(birthdayNight.cricketGain).toBeGreaterThan(0.15);
     expect(birthdayNight.chapterMusicProfile).toBe('birthday');

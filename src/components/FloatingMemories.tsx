@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FilmStripIcon } from '@phosphor-icons/react';
 import { JOURNEY_STAGES, MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
 import { createMemoryPlaceholderSvg } from '../data/placeholderArt';
-import { computeMemoryTransform, journeyStore } from '../engine/journeyStore';
+import {
+  computeMemoryTransform,
+  computeStationPhotoMask,
+  journeyStore,
+} from '../engine/journeyStore';
 
 const CARD_SIZES: Record<MemoryPhoto['aspect'], string> = {
   portrait: 'w-[clamp(106px,31dvh,220px)]',
@@ -56,6 +60,7 @@ export function FloatingMemories({
 
       const vw = window.innerWidth || 844;
       const vh = window.innerHeight || 390;
+      const stationMask = computeStationPhotoMask(p);
       const idleSec = journeyStore.isPaused || reduceMotion ? 0 : nowMs * 0.001;
 
       for (let i = 0; i < visibleWindowPhotos.length; i++) {
@@ -63,16 +68,18 @@ export function FloatingMemories({
         const el = cardRefs.current.get(photo.id);
         if (!el) continue;
         const t = computeMemoryTransform(photo, p, vw, vh);
-        if (!t.visible) {
+        if (!t.visible || stationMask <= 0.01) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           el.style.visibility = 'hidden';
         } else {
-          const idleBob = idleSec === 0 ? 0 : Math.sin(idleSec * 1.35 + i * 0.9) * 3.2;
-          const idleTilt = idleSec === 0 ? 0 : Math.cos(idleSec * 0.9 + i * 1.1) * 0.8;
+          const idleBob =
+            (idleSec === 0 ? 0 : Math.sin(idleSec * 1.35 + i * 0.9) * 3.2) * stationMask;
+          const idleTilt =
+            (idleSec === 0 ? 0 : Math.cos(idleSec * 0.9 + i * 1.1) * 0.8) * stationMask;
           el.style.visibility = 'visible';
           el.style.opacity = t.opacity.toFixed(3);
-          el.style.pointerEvents = t.opacity > 0.25 ? 'auto' : 'none';
+          el.style.pointerEvents = t.opacity > 0.25 && stationMask > 0.25 ? 'auto' : 'none';
           el.style.transform = `translate3d(${t.x.toFixed(1)}px, ${(t.y + idleBob).toFixed(1)}px, 0) translate(-50%, 0) rotate(${(t.rotateDeg + idleTilt).toFixed(2)}deg) scale(${t.scale.toFixed(3)})`;
         }
       }

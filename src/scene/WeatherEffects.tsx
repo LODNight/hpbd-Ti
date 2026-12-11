@@ -25,6 +25,7 @@ export function computeLightningFlash(timeSec: number, weatherIntensity: number)
 
 const DUST_COUNT = 110;
 const RAIN_COUNT = 160;
+const CRYSTAL_COUNT = 44;
 const PETAL_COUNT = 65;
 const FIREFLY_COUNT = 28;
 
@@ -32,11 +33,13 @@ export function WeatherEffects() {
   const isPerfTier = journeyStore.qualityTier === 'performance';
   const dustCount = isPerfTier ? 60 : DUST_COUNT;
   const rainCount = isPerfTier ? 90 : RAIN_COUNT;
+  const crystalCount = isPerfTier ? 22 : CRYSTAL_COUNT;
   const petalCount = isPerfTier ? 36 : PETAL_COUNT;
   const fireflyCount = isPerfTier ? 16 : FIREFLY_COUNT;
 
   const dustRef = useRef<THREE.InstancedMesh>(null);
   const rainRef = useRef<THREE.InstancedMesh>(null);
+  const crystalRef = useRef<THREE.InstancedMesh>(null);
   const petalsRef = useRef<THREE.InstancedMesh>(null);
   const firefliesRef = useRef<THREE.InstancedMesh>(null);
   const lightningRef = useRef<THREE.DirectionalLight>(null);
@@ -78,6 +81,19 @@ export function WeatherEffects() {
         phase: i * 0.8,
       })),
     [petalCount]
+  );
+
+  // Part 3 Crystal Cave: Gentle luminous floating crystal dust
+  const crystalSeeds = useMemo(
+    () =>
+      Array.from({ length: crystalCount }, (_, i) => ({
+        x: -8.5 + ((i * 1.83) % 17),
+        y: -0.6 + ((i * 1.19) % 5.0),
+        z: -1.8 + (i % 4) * 0.65,
+        phase: i * 0.92,
+        speed: 0.45 + (i % 3) * 0.2,
+      })),
+    [crystalCount]
   );
 
   const fireflySeeds = useMemo(
@@ -144,7 +160,27 @@ export function WeatherEffects() {
       lightningRef.current.intensity = computeLightningFlash(t, weather) * 4.5;
     }
 
-    // Stage 4b: Drifting pastel flower petals
+    // Part 3A: Gentle luminous floating crystal particles inside Crystal Cave
+    if (crystalRef.current) {
+      const visible = atmo.crystalCaveFactor > 0.02;
+      crystalRef.current.visible = visible;
+      if (visible && !journeyStore.isPaused) {
+        for (let i = 0; i < crystalCount; i++) {
+          const c = crystalSeeds[i];
+          const cx = wrapHorizontal(c.x - t * c.speed, -9.5, 9.5);
+          const cy = c.y + Math.sin(t * 1.2 + c.phase) * 0.32;
+          const shimmer = 0.6 + 0.4 * Math.sin(t * 2.4 + c.phase);
+          dummy.position.set(cx, cy, c.z);
+          dummy.rotation.set(t * 0.4, c.phase, t * 0.5);
+          dummy.scale.setScalar(0.055 * shimmer * atmo.crystalCaveFactor);
+          dummy.updateMatrix();
+          crystalRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        crystalRef.current.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // Stage 3 Outdoor: Drifting pastel flower petals
     if (petalsRef.current) {
       const visible = atmo.petalFactor > 0.02;
       petalsRef.current.visible = visible;
@@ -206,7 +242,17 @@ export function WeatherEffects() {
         <meshBasicMaterial color="#d8e6f2" transparent opacity={0.58} />
       </instancedMesh>
 
-      {/* Stage 4b: Drifting pastel petals */}
+      {/* Part 3A: Luminous Crystal Cave floating sparkles */}
+      <instancedMesh
+        ref={crystalRef}
+        args={[undefined, undefined, crystalCount]}
+        visible={false}
+      >
+        <octahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color="#d4e4ff" transparent opacity={0.8} depthWrite={false} />
+      </instancedMesh>
+
+      {/* Part 3C: Drifting pastel petals */}
       <instancedMesh ref={petalsRef} args={[undefined, undefined, petalCount]} visible={false}>
         <planeGeometry args={[1.4, 0.85]} />
         <meshBasicMaterial color="#f8c8d8" side={THREE.DoubleSide} transparent opacity={0.88} />

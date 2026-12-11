@@ -29,7 +29,6 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
       <AnimatePresence>
         {showCornerPrompt && (
           <motion.div
-            data-testid="letter-corner-prompt"
             data-no-drag="true"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -39,6 +38,7 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
           >
             <button
               type="button"
+              data-testid="letter-corner-prompt"
               onClick={() => journeyStore.openFinalLetter()}
               className="handwritten-letter group flex flex-col items-center gap-1.5 rounded-md border border-[#d6c6ac] px-5 py-3 text-center text-[#382f28] transition hover:scale-[1.02] active:scale-[0.98]"
             >

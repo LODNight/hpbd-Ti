@@ -33,11 +33,11 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export function computeBackdropWeights(progress: number): [number, number, number, number, number] {
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
-  const t12 = smoothstep(0.115, 0.165, p); // Chặng 1 meadow -> Chặng 2A grand canyon
-  const t23 = smoothstep(0.245, 0.295, p); // Chặng 2A grand canyon -> Chặng 2B calm sea & storm
-  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.42 - 0.45)
-  const t34 = smoothstep(0.42, 0.45, p);
-  const t45 = smoothstep(0.65, 0.7, p); // Chặng 3 flower meadow -> Chặng 4 birthday & Chặng 5 starry night
+  const t12 = smoothstep(0.11, 0.145, p); // Chặng 1 meadow -> Chặng 2A grand canyon
+  const t23 = smoothstep(0.225, 0.265, p); // Chặng 2A grand canyon -> Chặng 2B calm sea & storm
+  // Swap ocean storm -> flower meadow completely inside Part 2 tunnel (0.388 - 0.415); masked during Crystal Cave
+  const t34 = smoothstep(0.388, 0.415, p);
+  const t45 = smoothstep(0.665, 0.705, p); // Chặng 3 outdoor flower meadow -> Chặng 4 birthday & Chặng 5 night
 
   const w1 = 1 - t12;
   const w2 = t12 * (1 - t23);
@@ -502,22 +502,45 @@ function createCliffBackWallShape(isExit: boolean): THREE.Shape {
   return s;
 }
 
+function createCrystalRoofArchShape(isExit: boolean): THREE.Shape {
+  const dir = isExit ? -1 : 1;
+  const s = new THREE.Shape();
+  // Overhead rocky cave arch only (y >= 2.25) so train, tracks, & glowing crystals stay 100% open & visible
+  s.moveTo(-2.1 * dir, 1.55);
+  s.lineTo(-1.4 * dir, 2.2);
+  s.lineTo(-0.5 * dir, 3.25);
+  s.lineTo(1.2 * dir, 4.4);
+  s.lineTo(3.5 * dir, 5.8);
+  s.lineTo(14.0 * dir, 6.2);
+  s.lineTo(14.0 * dir, 2.45);
+  s.lineTo(1.6 * dir, 2.35);
+  s.quadraticCurveTo(0.2 * dir, 2.0, -1.1 * dir, 1.65);
+  s.closePath();
+  return s;
+}
+
 /**
- * Vách núi đá tự nhiên có cửa hang để đoàn tàu đi vào (0.59) và lướt ra thảo nguyên hoa (0.69).
+ * Vách núi đá tự nhiên cho hầm (hoặc vòm hang pha lê mở rộng khi tone = 'crystal').
  */
 function MountainCavePortal({
   anchorProgress,
   isExit = false,
+  tone = 'rock',
 }: {
   anchorProgress: number;
   isExit?: boolean;
+  tone?: 'rock' | 'crystal';
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const dir = isExit ? -1 : 1;
+  const isCrystal = tone === 'crystal';
 
   const overhangGeo = useMemo(
-    () => new THREE.ShapeGeometry(createCliffOverhangShape(isExit)),
-    [isExit]
+    () =>
+      new THREE.ShapeGeometry(
+        isCrystal ? createCrystalRoofArchShape(isExit) : createCliffOverhangShape(isExit)
+      ),
+    [isCrystal, isExit]
   );
   const backWallGeo = useMemo(
     () => new THREE.ShapeGeometry(createCliffBackWallShape(isExit)),
@@ -538,38 +561,225 @@ function MountainCavePortal({
     groupRef.current.visible = Math.abs(offsetX) < 36;
   });
 
+  const backColor = isCrystal ? '#515a7a' : isExit ? '#5d6b64' : '#4f5a63';
+  const frontColor = isCrystal ? '#646f94' : isExit ? '#6a7a6f' : '#58646e';
+
   return (
     <group ref={groupRef} position={[0, -0.95, 0]}>
-      <mesh geometry={backWallGeo} position={[0, 0, -0.28]}>
-        <meshStandardMaterial color={isExit ? '#5d6b64' : '#4f5a63'} roughness={0.96} />
-      </mesh>
-      <mesh position={[0.15 * dir, 0.55, -0.22]}>
-        <circleGeometry args={[1.45, 18, 0, Math.PI]} />
-        <meshBasicMaterial color="#11151d" />
-      </mesh>
-      <mesh position={[0.15 * dir, -0.2, -0.22]}>
-        <planeGeometry args={[2.9, 1.55]} />
-        <meshBasicMaterial color="#11151d" />
-      </mesh>
+      {!isCrystal && (
+        <>
+          <mesh geometry={backWallGeo} position={[0, 0, -0.28]}>
+            <meshStandardMaterial color={backColor} roughness={0.96} />
+          </mesh>
+          <mesh position={[0.15 * dir, 0.55, -0.22]}>
+            <circleGeometry args={[1.45, 18, 0, Math.PI]} />
+            <meshBasicMaterial color="#11151d" />
+          </mesh>
+          <mesh position={[0.15 * dir, -0.2, -0.22]}>
+            <planeGeometry args={[2.9, 1.55]} />
+            <meshBasicMaterial color="#11151d" />
+          </mesh>
+        </>
+      )}
+
+      {isCrystal && (
+        <mesh position={[-1.55 * dir, 1.2, -0.6]}>
+          <boxGeometry args={[1.35, 3.8, 0.25]} />
+          <meshStandardMaterial color={backColor} roughness={0.94} />
+        </mesh>
+      )}
 
       <mesh geometry={overhangGeo} position={[0, 0, 0.98]}>
-        <meshStandardMaterial color={isExit ? '#6a7a6f' : '#58646e'} roughness={0.94} />
+        <meshStandardMaterial color={frontColor} roughness={0.94} />
       </mesh>
-      <mesh position={[-0.95 * dir, 1.72, 1.06]} rotation={[0.2, 0.3, -0.25]}>
-        <dodecahedronGeometry args={[0.52, 0]} />
-        <meshStandardMaterial color={isExit ? '#748276' : '#64707a'} roughness={0.95} />
+      <mesh position={[-0.95 * dir, 1.88, 1.06]} rotation={[0.2, 0.3, -0.25]}>
+        <dodecahedronGeometry args={[0.45, 0]} />
+        <meshStandardMaterial color={isCrystal ? '#7e89b3' : isExit ? '#748276' : '#64707a'} roughness={0.92} />
       </mesh>
-      <mesh position={[0.55 * dir, 2.35, 1.08]} rotation={[0.1, -0.4, 0.2]}>
-        <dodecahedronGeometry args={[0.72, 0]} />
-        <meshStandardMaterial color={isExit ? '#637369' : '#535f69'} roughness={0.95} />
-      </mesh>
-      <mesh position={[1.55 * dir, -0.05, 1.06]} rotation={[0.3, 0.2, 0.4]}>
+      <mesh position={[0.55 * dir, 2.48, 1.08]} rotation={[0.1, -0.4, 0.2]}>
         <dodecahedronGeometry args={[0.62, 0]} />
-        <meshStandardMaterial color={isExit ? '#707d73' : '#5f6a73'} roughness={0.95} />
+        <meshStandardMaterial color={isCrystal ? '#606b91' : isExit ? '#637369' : '#535f69'} roughness={0.95} />
       </mesh>
+      {!isCrystal && (
+        <mesh position={[1.55 * dir, -0.05, 1.06]} rotation={[0.3, 0.2, 0.4]}>
+          <dodecahedronGeometry args={[0.62, 0]} />
+          <meshStandardMaterial color={isExit ? '#707d73' : '#5f6a73'} roughness={0.95} />
+        </mesh>
+      )}
       <mesh position={[0.9 * dir, 3.0, 1.05]} rotation={[0, 0, isExit ? 0.35 : -0.35]}>
         <boxGeometry args={[2.1, 0.22, 0.16]} />
-        <meshStandardMaterial color={isExit ? '#8bb07c' : '#687d6d'} roughness={0.9} />
+        <meshStandardMaterial color={isCrystal ? '#98b4d8' : isExit ? '#8bb07c' : '#687d6d'} roughness={0.9} />
+      </mesh>
+      {isCrystal && (
+        <>
+          <mesh position={[-0.45 * dir, 1.92, 1.12]} rotation={[0.1, 0.2, -0.35]}>
+            <octahedronGeometry args={[0.28, 0]} />
+            <meshStandardMaterial color="#a8d8ff" emissive="#88c2ff" emissiveIntensity={0.75} roughness={0.3} />
+          </mesh>
+          <mesh position={[0.2 * dir, 2.15, 1.14]} rotation={[-0.1, 0.4, 0.25]}>
+            <octahedronGeometry args={[0.24, 0]} />
+            <meshStandardMaterial color="#d9c2ff" emissive="#b89aff" emissiveIntensity={0.7} roughness={0.3} />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Hang Pha Lê Phát Sáng của Chặng 3 (0.454 -> 0.568):
+ * Không gian màu nước pastel xanh lam / tím nhạt / hồng / vàng ấm với tinh thể pha lê & phản chiếu dịu trên đường ray.
+ */
+function CrystalCaveEnvironment() {
+  const groupRef = useRef<THREE.Group>(null);
+  const vaultMatRef = useRef<THREE.ShaderMaterial>(null);
+  const crystalRef = useRef<THREE.InstancedMesh>(null);
+  const sheenMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const exitGlowMatRef = useRef<THREE.MeshBasicMaterial>(null);
+
+  const isPerfTier = journeyStore.qualityTier === 'performance';
+  const crystalCount = isPerfTier ? 28 : 48;
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const tempColor = useMemo(() => new THREE.Color(), []);
+
+  const vaultUniforms = useMemo(
+    () => ({
+      uOpacity: { value: 0 },
+    }),
+    []
+  );
+
+  const crystalSeeds = useMemo(() => {
+    const palette = ['#8ecae6', '#cbb7ff', '#f4acb7', '#ffe3a3', '#a0e7e5'];
+    return Array.from({ length: crystalCount }, (_, i) => {
+      const seed = Math.sin(i * 17.431) * 43758.5453;
+      const frac = seed - Math.floor(seed);
+      const isCeiling = i % 3 !== 0;
+      const x = -10.5 + (i / Math.max(crystalCount - 1, 1)) * 21.0;
+      const y = isCeiling ? 2.15 + frac * 1.4 : -0.75 + frac * 0.55;
+      const z = isCeiling ? -0.9 + (i % 4) * 0.45 : -1.15;
+      const scaleW = 0.18 + (i % 4) * 0.085;
+      const scaleH = 0.48 + (i % 5) * 0.18;
+      const tilt = (frac - 0.5) * 0.65 + (isCeiling ? Math.PI : 0);
+      return {
+        x,
+        y,
+        z,
+        scaleW,
+        scaleH,
+        tilt,
+        phase: i * 0.72,
+        color: palette[i % palette.length],
+      };
+    });
+  }, [crystalCount]);
+
+  useEffect(() => {
+    if (!crystalRef.current) return;
+    for (let i = 0; i < crystalCount; i++) {
+      tempColor.set(crystalSeeds[i].color);
+      crystalRef.current.setColorAt(i, tempColor);
+    }
+    if (crystalRef.current.instanceColor) {
+      crystalRef.current.instanceColor.needsUpdate = true;
+    }
+  }, [crystalCount, crystalSeeds, tempColor]);
+
+  useFrame((state) => {
+    const p = journeyStore.progress;
+    const atmo = journeyStore.atmosphere;
+    const f = atmo.crystalCaveFactor;
+
+    if (groupRef.current) {
+      groupRef.current.position.x = (0.508 - p) * WORLD_SPAN;
+      groupRef.current.visible = f > 0.005 || atmo.crystalExitLight > 0.005;
+    }
+    if (vaultMatRef.current) {
+      vaultMatRef.current.uniforms.uOpacity.value = f * 0.94;
+    }
+    if (sheenMatRef.current) {
+      sheenMatRef.current.opacity = f * 0.28;
+    }
+    if (exitGlowMatRef.current) {
+      exitGlowMatRef.current.opacity = atmo.crystalExitLight * 0.44;
+    }
+    if (crystalRef.current && f > 0.005) {
+      const t = journeyStore.isPaused ? 0 : state.clock.elapsedTime;
+      for (let i = 0; i < crystalCount; i++) {
+        const c = crystalSeeds[i];
+        const pulse = 0.92 + Math.sin(t * 1.4 + c.phase) * 0.08;
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, c.phase * 0.4, c.tilt);
+        dummy.scale.set(c.scaleW * f * pulse, c.scaleH * f * pulse, c.scaleW * f * pulse);
+        dummy.updateMatrix();
+        crystalRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      crystalRef.current.instanceMatrix.needsUpdate = true;
+    }
+  });
+
+  return (
+    <group ref={groupRef} visible={false}>
+      {/* Soft luminous watercolor cave vault — twilight indigo ceiling & warm violet-blue rock ledges */}
+      <mesh position={[0, 1.85, -2.2]}>
+        <planeGeometry args={[28, 12]} />
+        <shaderMaterial
+          ref={vaultMatRef}
+          uniforms={vaultUniforms}
+          transparent
+          depthWrite={false}
+          vertexShader={`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `}
+          fragmentShader={`
+            uniform float uOpacity;
+            varying vec2 vUv;
+            void main() {
+              if (uOpacity <= 0.005) discard;
+              vec3 ceilingCol = vec3(0.21, 0.28, 0.44);
+              vec3 midCol = vec3(0.41, 0.39, 0.59);
+              vec3 glowCol = vec3(0.59, 0.62, 0.82);
+              vec3 col = mix(glowCol, midCol, smoothstep(0.0, 0.5, vUv.y));
+              col = mix(col, ceilingCol, smoothstep(0.55, 1.0, vUv.y));
+              float edgeSoft = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+              gl_FragColor = vec4(col, uOpacity * edgeSoft);
+            }
+          `}
+        />
+      </mesh>
+
+      {/* Faceted luminous crystals along ceiling & shelves (clearly visible behind/above train) */}
+      <instancedMesh ref={crystalRef} args={[undefined, undefined, crystalCount]}>
+        <octahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial roughness={0.26} metalness={0.1} emissive="#9db5ff" emissiveIntensity={0.68} />
+      </instancedMesh>
+
+      {/* Subtle crystal reflection sheen on tracks & wet stone */}
+      <mesh position={[0, -1.08, 0.42]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[25, 1.15]} />
+        <meshBasicMaterial
+          ref={sheenMatRef}
+          color="#c5dcff"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Natural daylight welcoming beam at cave exit (right end of crystal cavern) */}
+      <mesh position={[10.8, 1.5, -1.0]}>
+        <circleGeometry args={[4.4, 24]} />
+        <meshBasicMaterial
+          ref={exitGlowMatRef}
+          color="#fff4db"
+          transparent
+          opacity={0}
+          depthWrite={false}
+        />
       </mesh>
     </group>
   );
@@ -733,59 +943,59 @@ export function DioramaWorld() {
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 1 rolling meadow hills (progress 0.00 - 0.14 => midLayer x ~ -12..26)
+  // Stage 1 rolling meadow hills (progress 0.00 - 0.13 => midLayer x ~ -12..24)
   const meadowHillGeo = useMemo(() => {
     const pts: [number, number][] = [
       [-12, -0.9],
       [-2, -0.2],
-      [6, -0.5],
-      [13, -0.15],
-      [20, -0.45],
-      [26, -0.95],
+      [5, -0.5],
+      [11, -0.15],
+      [18, -0.45],
+      [24, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 2A Grand Canyon layered sandstone walls (progress 0.14 - 0.27 => midLayer x ~ 17..42)
+  // Stage 2A Grand Canyon layered sandstone walls (progress 0.13 - 0.245 => midLayer x ~ 16..39)
   const canyonBackGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [17, -1.0],
-      [21, 1.4],
-      [25, 1.45],
-      [28, 0.55],
-      [31, 2.1],
-      [35, 2.05],
-      [37, 0.85],
-      [40, 1.55],
-      [42, -1.0],
+      [16, -1.0],
+      [20, 1.4],
+      [24, 1.45],
+      [27, 0.55],
+      [30, 2.1],
+      [33, 2.05],
+      [35, 0.85],
+      [37, 1.55],
+      [39, -1.0],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
   const canyonFrontGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [18, -1.0],
-      [22, 0.65],
-      [26, 0.6],
-      [29, -0.25],
-      [33, 0.95],
-      [37, 0.9],
-      [40, -0.15],
-      [42, -1.0],
+      [17, -1.0],
+      [21, 0.65],
+      [25, 0.6],
+      [28, -0.25],
+      [31, 0.95],
+      [35, 0.9],
+      [37, -0.15],
+      [39, -1.0],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
 
-  // Stage 3 Extended lush flower meadow (progress 0.48 - 0.67 => midLayer x ~ 64..100)
+  // Stage 3 Outdoor Flower Meadow (after crystal cave exit 0.558 - 0.675 => midLayer x ~ 76..104)
   const flowerHillGeo = useMemo(() => {
     const pts: [number, number][] = [
-      [64, -1.0],
-      [70, -0.1],
-      [76, -0.4],
-      [82, -0.05],
-      [88, -0.35],
-      [94, -0.1],
-      [100, -0.95],
+      [76, -1.0],
+      [81, -0.15],
+      [86, -0.4],
+      [91, -0.05],
+      [96, -0.35],
+      [100, -0.1],
+      [104, -0.95],
     ];
     return new THREE.ShapeGeometry(createMountainShape(pts, -3.5));
   }, []);
@@ -818,7 +1028,7 @@ export function DioramaWorld() {
       farMountainsRef.current.position.x = computeParallaxX(p, 0.32);
     }
     if (stage1MountainsMatRef.current) {
-      const mFade = 1 - smoothstep(0.11, 0.16, p);
+      const mFade = 1 - smoothstep(0.105, 0.14, p);
       stage1MountainsMatRef.current.opacity = 0.78 * mFade;
       stage1MountainsMatRef.current.visible = mFade > 0.01;
     }
@@ -834,7 +1044,10 @@ export function DioramaWorld() {
       tunnelCeilingMatRef.current.visible = atmo.tunnelDarkness > 0.005;
     }
     if (exitBloomMatRef.current) {
-      exitBloomMatRef.current.opacity = atmo.tunnelExitBloom * 0.44;
+      exitBloomMatRef.current.opacity = Math.max(
+        atmo.tunnelExitBloom * 0.34,
+        atmo.crystalExitLight * 0.45
+      );
     }
 
     // Scroll painterly foreground ground texture smoothly & harmonize tint naturally (dark in night, bright in day)
@@ -882,10 +1095,10 @@ export function DioramaWorld() {
         <mesh geometry={meadowHillGeo} position={[0, 0, 0]}>
           <meshStandardMaterial map={hillGrassTex} color="#edf5e6" roughness={0.9} />
         </mesh>
-        <MeadowGrassPatch offsetX={-10} spanX={34} />
-        <Cottage position={[4.5, -0.68, 0.55]} scale={0.95} />
-        <Cottage position={[11.5, -0.45, 0.45]} scale={1.08} />
-        <Cottage position={[18.0, -0.62, 0.6]} scale={0.9} />
+        <MeadowGrassPatch offsetX={-10} spanX={32} />
+        <Cottage position={[3.8, -0.68, 0.55]} scale={0.95} />
+        <Cottage position={[10.2, -0.45, 0.45]} scale={1.08} />
+        <Cottage position={[16.0, -0.62, 0.6]} scale={0.9} />
 
         {/* Stage 2: Grand Canyon layered sandstone walls (no falling rocks) */}
         <mesh geometry={canyonBackGeo} position={[0, 0, -0.4]}>
@@ -897,12 +1110,12 @@ export function DioramaWorld() {
 
         {/* Stage 2B Ocean Waves rendered below */}
 
-        {/* Stage 3: Extended lush Pastel Flower Meadow (progress 0.48 - 0.67) */}
+        {/* Stage 3 Outdoor Segment (after Crystal Cave exit 0.558): Lush Pastel Flower Meadow */}
         <mesh geometry={flowerHillGeo} position={[0, 0, 0.1]}>
           <meshStandardMaterial map={hillGrassTex} color="#f5fae9" roughness={0.86} />
         </mesh>
-        <MeadowGrassPatch offsetX={65} spanX={34} />
-        <FlowerMeadowPatch offsetX={66} spanX={33} />
+        <MeadowGrassPatch offsetX={77} spanX={27} />
+        <FlowerMeadowPatch offsetX={78} spanX={26} />
       </group>
 
       {/* === STAGE 3 OPEN OCEAN WAVES (Calm -> Surging Storm Waves with Scroll, NO mountains) === */}
@@ -931,9 +1144,14 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.40) & EXIT BEFORE GA NHỮNG VẤT VẢ (0.454) === */}
-      <MountainCavePortal anchorProgress={0.4} isExit={false} />
-      <MountainCavePortal anchorProgress={0.454} isExit={true} />
+      {/* === PART 2 DARK TUNNEL ENTRANCE (0.366) & EXIT BEFORE GA NHỮNG VẤT VẢ (0.420) === */}
+      <MountainCavePortal anchorProgress={0.366} isExit={false} />
+      <MountainCavePortal anchorProgress={0.42} isExit={true} />
+
+      {/* === PART 3 LUMINOUS CRYSTAL CAVE (0.458 -> 0.558) === */}
+      <CrystalCaveEnvironment />
+      <MountainCavePortal anchorProgress={0.458} isExit={false} tone="crystal" />
+      <MountainCavePortal anchorProgress={0.558} isExit={true} tone="crystal" />
 
       {/* === TUNNEL INTERIOR DARKENING (soft feathered gradient, no hard horizontal seam) === */}
       <mesh position={[0, 2.1, -0.35]}>

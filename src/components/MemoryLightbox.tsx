@@ -28,7 +28,7 @@ export function MemoryLightbox({
     journeyStore.isLocked = true;
     journeyStore.isPhotoOpen = true;
     journeyStore.isPaused = true;
-    journeyStore.notify();
+    journeyStore.emitPhotoOpenCue();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

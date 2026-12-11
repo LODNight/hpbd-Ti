@@ -23,12 +23,24 @@ export type StationTheme = 'meadow' | 'mountains' | 'flowers' | 'birthday' | 'sp
 export type ChapterMusicProfile =
   | 'meadow'
   | 'hardship'
+  | 'crystal-cave'
   | 'happiness'
   | 'birthday'
   | 'special'
   | 'final-letter';
 
 export type StationCueStyle = 'soft' | 'deep' | 'bright' | 'warm' | 'intimate';
+
+export type SpatialSegmentId = 'crystal-cave' | 'cave-exit' | 'c3-outdoor';
+
+export interface SpatialSegmentConfig {
+  id: SpatialSegmentId;
+  chapterId: StageId;
+  start: number;
+  end: number;
+  label: string;
+  audioProfile: 'crystal-cave' | 'happiness';
+}
 
 export interface ChapterStationConfig {
   id: ChapterStationId;
@@ -37,7 +49,11 @@ export interface ChapterStationConfig {
   chapterTitle: string;
   stationName: string;
   subtitle: string;
+  approachStart: number;
+  entryBoundary: number;
   anchorProgress: number;
+  exitBoundary: number;
+  revealEnd: number;
   departureTargetProgress: number;
   theme: StationTheme;
   accentHex: string;
@@ -135,14 +151,41 @@ export const OPENING_GREETING: OpeningGreetingConfig = {
 
 export const JOURNEY_STAGES: StageConfig[] = [
   { id: 'station-start', name: 'Ga Khởi Hành', start: 0.0, end: 0.02, accentHex: '#6c8b74' },
-  { id: 'meadow', name: 'Chặng 1 · Khởi Đầu', start: 0.02, end: 0.14, accentHex: '#73956f' },
-  { id: 'mountains', name: 'Chặng 2 · Những Vất Vả', start: 0.14, end: 0.27, accentHex: '#b38361' },
-  { id: 'storm', name: 'Chặng 2 · Biển Giông', start: 0.27, end: 0.4, accentHex: '#4f6d82' },
-  { id: 'tunnel', name: 'Chặng 2 · Đường Hầm', start: 0.4, end: 0.48, accentHex: '#9e8a6c' },
-  { id: 'flowers', name: 'Chặng 3 · Niềm Vui Của Em', start: 0.48, end: 0.67, accentHex: '#c8848c' },
-  { id: 'birthday', name: 'Chặng 4 · Sinh Nhật', start: 0.67, end: 0.79, accentHex: '#d4a259' },
-  { id: 'special', name: 'Chặng 5 · Đặc Biệt', start: 0.79, end: 0.96, accentHex: '#9b8ec4' },
+  { id: 'meadow', name: 'Chặng 1 · Khởi Đầu', start: 0.02, end: 0.13, accentHex: '#73956f' },
+  { id: 'mountains', name: 'Chặng 2 · Những Vất Vả', start: 0.13, end: 0.245, accentHex: '#b38361' },
+  { id: 'storm', name: 'Chặng 2 · Biển Giông', start: 0.245, end: 0.365, accentHex: '#4f6d82' },
+  { id: 'tunnel', name: 'Chặng 2 · Đường Hầm', start: 0.365, end: 0.45, accentHex: '#9e8a6c' },
+  { id: 'flowers', name: 'Chặng 3 · Niềm Vui Của Em', start: 0.45, end: 0.675, accentHex: '#c8848c' },
+  { id: 'birthday', name: 'Chặng 4 · Sinh Nhật', start: 0.675, end: 0.795, accentHex: '#d4a259' },
+  { id: 'special', name: 'Chặng 5 · Đặc Biệt', start: 0.795, end: 0.96, accentHex: '#9b8ec4' },
   { id: 'station-end', name: 'Góc Nhỏ Cuối Sân Ga', start: 0.96, end: 1.0, accentHex: '#c99b5b' },
+];
+
+export const SPATIAL_SEGMENTS: SpatialSegmentConfig[] = [
+  {
+    id: 'crystal-cave',
+    chapterId: 'flowers',
+    start: 0.45,
+    end: 0.545,
+    label: 'Hang Pha Lê Phát Sáng',
+    audioProfile: 'crystal-cave',
+  },
+  {
+    id: 'cave-exit',
+    chapterId: 'flowers',
+    start: 0.545,
+    end: 0.575,
+    label: 'Cửa Ra Hang Pha Lê',
+    audioProfile: 'happiness',
+  },
+  {
+    id: 'c3-outdoor',
+    chapterId: 'flowers',
+    start: 0.575,
+    end: 0.675,
+    label: 'Thảo Nguyên Ngoài Trời Chặng 3',
+    audioProfile: 'happiness',
+  },
 ];
 
 export const DIALOGUE_BEATS: DialogueBeat[] = [
@@ -150,19 +193,19 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   {
     id: 'b-01',
     stageId: 'meadow',
-    at: 0.022,
+    at: 0.024,
     text: 'Hãy cùng nhìn lại khởi đầu nè. Anh hong biết nên lấy từ thời điểm nào nên anh lấy tổng hợp lun nhen hehehe.',
   },
   {
     id: 'b-02',
     stageId: 'meadow',
-    at: 0.118,
+    at: 0.092,
     text: 'Khởi đầu lúc nào cũng có những lúc vui, những lúc nhìn lại và cả những lúc khiến ta phải dừng lại một nhịp ha.',
   },
   {
     id: 'b-03',
     stageId: 'meadow',
-    at: 0.133,
+    at: 0.102,
     variant: 'transition',
     text: 'Cùng nhau đi tiếp nào!',
   },
@@ -171,7 +214,7 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   {
     id: 'b-04',
     stageId: 'mountains',
-    at: 0.144,
+    at: 0.138,
     text: 'Trên chặng đường hiện tại, lúc nào cũng luôn có những giai đoạn khó khăn cả.',
   },
   {
@@ -183,64 +226,64 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   {
     id: 'b-06',
     stageId: 'storm',
-    at: 0.274,
+    at: 0.252,
     text: 'Anh nghĩ rằng, đôi khi nhìn lại những điều ấy cũng chẳng dễ dàng gì đâu ha.',
   },
   {
     id: 'b-07',
     stageId: 'tunnel',
-    at: 0.404,
+    at: 0.368,
     text: 'Nhưng mà em giỏi lắm nè. Mọi thứ em đều đã cố gắng vượt qua ruì.',
   },
   {
     id: 'b-08',
     stageId: 'tunnel',
-    at: 0.43,
+    at: 0.39,
     text: 'Tuy cũng có những thứ khi nhìn lại khiến bản thân hong vui, nhưng anh nghĩ rằng chính những trải nghiệm ấy cũng đã góp phần tạo nên em của hiện tại nè.',
   },
   {
     id: 'b-09',
     stageId: 'tunnel',
-    at: 0.456,
+    at: 0.412,
     text: 'Anh mong em sẽ luôn nhớ rằng, những nỗ lực của em đều rất đáng trân trọng.',
   },
   {
     id: 'b-10',
     stageId: 'tunnel',
-    at: 0.473,
+    at: 0.418,
     variant: 'transition',
     text: 'Sau những vất vả đó, lại sẽ có những cánh cửa sáng được mở ra.',
   },
 
-  // Chặng 3: Niềm vui của em (27 ảnh)
+  // Chặng 3: Niềm vui của em (27 ảnh: Hang pha lê -> Cửa ra -> Thảo nguyên ngoài trời)
   {
     id: 'b-11',
     stageId: 'flowers',
-    at: 0.486,
+    at: 0.458,
     text: 'Và rồi, sau những ngày tháng ấy, vẫn có thật nhiều niềm vui xuất hiện nè.',
   },
   {
     id: 'b-12',
     stageId: 'flowers',
-    at: 0.535,
+    at: 0.515,
     text: 'Nhìn lại hành trình này, em lúc nào cũng tươi cười cả. Anh rất rất yêu nụ cười này é hehehe.',
   },
   {
     id: 'b-13',
     stageId: 'flowers',
-    at: 0.605,
+    at: 0.578,
     text: 'Nhìn thấy em vui, là anh cảm thấy như bình minh đón nắng sớm é kkk. Ấm áp và rạng ngời ko thể tả nè.',
   },
   {
     id: 'b-14',
     stageId: 'flowers',
-    at: 0.642,
+    at: 0.622,
     text: 'Anh mong rằng em sẽ luôn giữ được nụ cười này, dù phía trước có bao nhiêu điều đang chờ đón đi nữa.',
   },
   {
     id: 'b-15',
     stageId: 'flowers',
-    at: 0.662,
+    at: 0.64,
     variant: 'transition',
     text: 'Chúng ta cùng đi tới chặng cuối thoii!',
   },
@@ -249,19 +292,19 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   {
     id: 'b-16',
     stageId: 'birthday',
-    at: 0.674,
+    at: 0.684,
     text: 'Anh khá nôn tới ngày này é. Vì có khá nhiều điều anh chưa từng làm bao giờ, nay anh lại kiên trì và quyết tâm làm nó tới vậy hehee.',
   },
   {
     id: 'b-17',
     stageId: 'birthday',
-    at: 0.722,
+    at: 0.73,
     text: 'Chỉ mong là em cảm nhận được và vui vì điều đó thui.',
   },
   {
     id: 'b-18',
     stageId: 'birthday',
-    at: 0.78,
+    at: 0.762,
     variant: 'transition',
     text: 'Hehehe, đây là một món quà đặc biệt anh gửi tới em.',
   },
@@ -270,37 +313,37 @@ export const DIALOGUE_BEATS: DialogueBeat[] = [
   {
     id: 'b-19',
     stageId: 'special',
-    at: 0.794,
+    at: 0.804,
     text: 'Đây có lẽ là khoảng khắc anh dành riêng cho em hen.',
   },
   {
     id: 'b-20',
     stageId: 'special',
-    at: 0.835,
+    at: 0.845,
     text: 'Thời gian này anh rất rất vui luôn, vì đã có được em là người đồng hành trên chặng đường sắp tới nè. Có lẽ đây cũng là những khoảnh khắc mà anh muốn lưu giữ thật lâu.',
   },
   {
     id: 'b-21',
     stageId: 'special',
-    at: 0.892,
+    at: 0.888,
     text: 'Thật sự, tới hiện tại, khi nhìn lại, anh vẫn còn chưa thật sự tin là mình đã làm được é. Được đồng hành cùng em nè.',
   },
   {
     id: 'b-22',
     stageId: 'special',
-    at: 0.922,
+    at: 0.912,
     text: 'Hong biết cảm xúc của em như thế nào ha. Nhưng mà với anh, những khoảnh khắc này thật sự rất đáng trân trọng.',
   },
   {
     id: 'b-23',
     stageId: 'special',
-    at: 0.942,
+    at: 0.926,
     text: 'Anh mong rằng chúng ta sẽ còn có thêm thật nhiều kỷ niệm đẹp nữa.',
   },
   {
     id: 'b-24',
     stageId: 'special',
-    at: 0.955,
+    at: 0.93,
     variant: 'transition',
     text: 'Chuyến tàu sắp đến điểm dừng rồi nè. Nhưng mà anh vẫn còn một điều muốn gửi đến em.',
   },
@@ -328,10 +371,14 @@ export const CHAPTER_STATIONS: ChapterStationConfig[] = [
     order: '01',
     chapterId: 'meadow',
     chapterTitle: 'Khởi đầu',
-    stationName: 'Ga Khởi đầu',
+    stationName: 'GA KHỞI ĐẦU',
     subtitle: 'Cánh đồng nắng sớm',
-    anchorProgress: 0.136,
-    departureTargetProgress: 0.148,
+    approachStart: 0.106,
+    entryBoundary: 0.114,
+    anchorProgress: 0.122,
+    exitBoundary: 0.13,
+    revealEnd: 0.138,
+    departureTargetProgress: 0.14,
     theme: 'meadow',
     accentHex: '#73956f',
     closingNarration: [
@@ -349,10 +396,14 @@ export const CHAPTER_STATIONS: ChapterStationConfig[] = [
     order: '02',
     chapterId: 'tunnel',
     chapterTitle: 'Những vất vả',
-    stationName: 'Ga Những vất vả',
+    stationName: 'GA NHỮNG VẤT VẢ',
     subtitle: 'Sân ga vách đá yên tĩnh',
-    anchorProgress: 0.474,
-    departureTargetProgress: 0.488,
+    approachStart: 0.422,
+    entryBoundary: 0.432,
+    anchorProgress: 0.441,
+    exitBoundary: 0.45,
+    revealEnd: 0.458,
+    departureTargetProgress: 0.46,
     theme: 'mountains',
     accentHex: '#8d745f',
     closingNarration: [
@@ -371,10 +422,14 @@ export const CHAPTER_STATIONS: ChapterStationConfig[] = [
     order: '03',
     chapterId: 'flowers',
     chapterTitle: 'Niềm vui của em',
-    stationName: 'Ga Niềm vui của em',
+    stationName: 'GA NIỀM VUI CỦA EM',
     subtitle: 'Thảo nguyên hoa ngập nắng',
+    approachStart: 0.646,
+    entryBoundary: 0.655,
     anchorProgress: 0.665,
-    departureTargetProgress: 0.678,
+    exitBoundary: 0.675,
+    revealEnd: 0.683,
+    departureTargetProgress: 0.685,
     theme: 'flowers',
     accentHex: '#c8848c',
     closingNarration: [
@@ -393,10 +448,14 @@ export const CHAPTER_STATIONS: ChapterStationConfig[] = [
     order: '04',
     chapterId: 'birthday',
     chapterTitle: 'Sinh nhật',
-    stationName: 'Ga Sinh nhật',
+    stationName: 'GA SINH NHẬT',
     subtitle: 'Sân ga đêm ánh đèn lồng',
-    anchorProgress: 0.785,
-    departureTargetProgress: 0.805,
+    approachStart: 0.768,
+    entryBoundary: 0.777,
+    anchorProgress: 0.786,
+    exitBoundary: 0.795,
+    revealEnd: 0.803,
+    departureTargetProgress: 0.806,
     theme: 'birthday',
     accentHex: '#d4a259',
     closingNarration: BIRTHDAY_WISH.lines,
@@ -412,10 +471,14 @@ export const CHAPTER_STATIONS: ChapterStationConfig[] = [
     order: '05',
     chapterId: 'special',
     chapterTitle: 'Những khoảnh khắc đặc biệt',
-    stationName: 'Ga Những khoảnh khắc đặc biệt',
+    stationName: 'GA NHỮNG KHOẢNH KHẮC ĐẶC BIỆT',
     subtitle: 'Đêm xanh sâu ấm áp',
-    anchorProgress: 0.956,
-    departureTargetProgress: 0.988,
+    approachStart: 0.932,
+    entryBoundary: 0.941,
+    anchorProgress: 0.95,
+    exitBoundary: 0.96,
+    revealEnd: 0.966,
+    departureTargetProgress: 0.984,
     theme: 'special',
     accentHex: '#9b8ec4',
     closingNarration: [

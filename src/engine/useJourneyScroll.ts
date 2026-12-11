@@ -34,7 +34,7 @@ export function useJourneyScroll(
     const nextTarget = getAdjacentMilestoneProgress(journeyStore.targetProgress, dir);
     journeyStore.targetProgress = nextTarget;
     journeyStore.direction = dir;
-    if (nextTarget < 0.94) {
+    if (nextTarget < 0.95) {
       journeyStore.endingDismissed = false;
     }
     journeyStore.notify();
@@ -104,15 +104,15 @@ export function useJourneyScroll(
       if (Math.abs(dx) < 0.25) return;
 
       const width = Math.max(el.clientWidth || window.innerWidth || 800, 320);
-      // Leisurely full journey across 132 memories: ~72 screen-widths of horizontal drag
-      const rawDelta = dx / (width * 72);
+      // Leisurely full journey across 132 memories, Crystal Cave, outdoor meadow, & 5 stations (~80 screen-widths)
+      const rawDelta = dx / (width * 80);
       const dampedDelta = applyMilestoneResistance(journeyStore.progress, rawDelta);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + dampedDelta);
       journeyStore.direction = dx > 0 ? 1 : -1;
       if (journeyStore.targetProgress > 0.002) {
         markStarted();
       }
-      if (journeyStore.targetProgress < 0.94) {
+      if (journeyStore.targetProgress < 0.95) {
         journeyStore.endingDismissed = false;
       }
     };
@@ -131,7 +131,7 @@ export function useJourneyScroll(
       if (journeyStore.isLocked) return;
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      const deltaProgress = applyMilestoneResistance(journeyStore.progress, rawDelta * 0.000021);
+      const deltaProgress = applyMilestoneResistance(journeyStore.progress, rawDelta * 0.000019);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
       if (rawDelta !== 0) {
         journeyStore.direction = rawDelta > 0 ? 1 : -1;
@@ -139,7 +139,7 @@ export function useJourneyScroll(
       if (journeyStore.targetProgress > 0.002) {
         markStarted();
       }
-      if (journeyStore.targetProgress < 0.94) {
+      if (journeyStore.targetProgress < 0.95) {
         journeyStore.endingDismissed = false;
       }
     };
@@ -219,11 +219,11 @@ export function useJourneyScroll(
         const station = CHAPTER_STATIONS.find((s) => s.id === nextStation.activeStationId);
         if (
           station &&
-          Math.abs(journeyStore.targetProgress - station.anchorProgress) <= 0.013 &&
+          Math.abs(journeyStore.targetProgress - station.anchorProgress) <= 0.018 &&
           Math.abs(journeyStore.velocity) < 0.0035
         ) {
           journeyStore.targetProgress +=
-            (station.anchorProgress - journeyStore.targetProgress) * 0.14;
+            (station.anchorProgress - journeyStore.targetProgress) * 0.16;
         }
       }
 
@@ -246,7 +246,7 @@ export function useJourneyScroll(
       journeyStore.endingElapsed = nextEnding.endingElapsed;
       journeyStore.endingTriggered = nextEnding.endingTriggered;
       journeyStore.endingDismissed = nextEnding.endingDismissed;
-      if (journeyStore.progress >= 0.94) {
+      if (journeyStore.progress >= 0.962) {
         journeyStore.doorOpenProgress = nextEnding.doorOpenProgress;
       } else if (nextStation.stationPhase === 'idle') {
         journeyStore.doorOpenProgress = Math.min(0.72, journeyStore.doorOpenProgress + dt * 0.9);

@@ -7,6 +7,7 @@ import {
   JOURNEY_STAGES,
   MEMORY_PHOTOS,
   OPENING_GREETING,
+  SPATIAL_SEGMENTS,
 } from '../journey';
 import { createMemoryPlaceholderSvg } from '../placeholderArt';
 import { validateJourneyConfig } from '../validateJourney';
@@ -68,18 +69,37 @@ describe('journey data contract', () => {
     }
 
     expect(CHAPTER_STATIONS).toHaveLength(5);
+    const expectedTitles = [
+      'GA KHỞI ĐẦU',
+      'GA NHỮNG VẤT VẢ',
+      'GA NIỀM VUI CỦA EM',
+      'GA SINH NHẬT',
+      'GA NHỮNG KHOẢNH KHẮC ĐẶC BIỆT',
+    ];
+    expect(CHAPTER_STATIONS.map((s) => s.stationName)).toEqual(expectedTitles);
+
     const stageIds = new Set(JOURNEY_STAGES.map((s) => s.id));
     for (let i = 0; i < CHAPTER_STATIONS.length; i++) {
       const s = CHAPTER_STATIONS[i];
       expect(stageIds.has(s.chapterId)).toBe(true);
       expect(stageIds.has(s.nextChapterId)).toBe(true);
-      expect(s.departureTargetProgress).toBeGreaterThan(s.anchorProgress);
+      expect(s.approachStart).toBeLessThan(s.entryBoundary);
+      expect(s.entryBoundary).toBeLessThan(s.anchorProgress);
+      expect(s.anchorProgress).toBeLessThan(s.exitBoundary);
+      expect(s.exitBoundary).toBeLessThan(s.revealEnd);
+      expect(s.departureTargetProgress).toBeGreaterThanOrEqual(s.exitBoundary);
       if (i > 0) {
         expect(s.anchorProgress).toBeGreaterThan(CHAPTER_STATIONS[i - 1].anchorProgress);
       }
     }
     expect(CHAPTER_STATIONS[4].leadsToFinalLetter).toBe(true);
     expect(CHAPTER_STATIONS[4].nextChapterId).toBe('station-end');
+
+    expect(SPATIAL_SEGMENTS.map((seg) => seg.id)).toEqual([
+      'crystal-cave',
+      'cave-exit',
+      'c3-outdoor',
+    ]);
   });
 
   it('generates valid SVG data URIs for placeholder memory frames', () => {

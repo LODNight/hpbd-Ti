@@ -23,6 +23,12 @@ const PROFILE_CHORDS: Record<ChapterMusicProfile, number[][]> = {
     [146.83, 174.61, 220.0, 329.63], // Dm9
     [164.81, 220.0, 246.94, 329.63], // Em/Esus
   ],
+  'crystal-cave': [
+    [146.83, 220.0, 277.18, 329.63], // Dmaj9 shimmer
+    [123.47, 185.0, 220.0, 293.66], // Bm9 gentle crystal
+    [196.0, 246.94, 293.66, 369.99], // Gmaj7 airy
+    [110.0, 164.81, 220.0, 246.94], // Asus2 warm suspend
+  ],
   happiness: [
     [196.0, 246.94, 293.66, 369.99], // Gmaj7
     [164.81, 196.0, 246.94, 293.66], // Em7
@@ -50,6 +56,7 @@ const PROFILE_CHORDS: Record<ChapterMusicProfile, number[][]> = {
 const PROFILE_MELODIES: Record<ChapterMusicProfile, number[]> = {
   meadow: [523.25, 659.25, 587.33, 493.88, 440.0, 523.25, 493.88, 392.0],
   hardship: [329.63, 392.0, 440.0, 392.0, 349.23, 329.63, 293.66, 329.63],
+  'crystal-cave': [587.33, 659.25, 739.99, 880.0, 739.99, 659.25, 587.33, 493.88],
   happiness: [587.33, 739.99, 783.99, 659.25, 587.33, 659.25, 783.99, 880.0],
   birthday: [523.25, 587.33, 698.46, 659.25, 587.33, 523.25, 440.0, 587.33],
   special: [466.16, 587.33, 622.25, 523.25, 466.16, 392.0, 466.16, 587.33],
@@ -106,6 +113,7 @@ export function useJourneyAudio(): {
   const oceanGainRef = useRef<GainNode | null>(null);
   const oceanLfoRef = useRef<OscillatorNode | null>(null);
   const tunnelGainRef = useRef<GainNode | null>(null);
+  const crystalCaveGainRef = useRef<GainNode | null>(null);
   const cricketGainRef = useRef<GainNode | null>(null);
   const stationAmbienceGainRef = useRef<GainNode | null>(null);
   const brownBufRef = useRef<AudioBuffer | null>(null);
@@ -117,6 +125,7 @@ export function useJourneyAudio(): {
   const lastPlayedCueSeqRef = useRef(0);
   const lastPlayedIntroTicketSeqRef = useRef(0);
   const lastPlayedIntroDepartSeqRef = useRef(0);
+  const lastPlayedPhotoSeqRef = useRef(0);
   const chugAccumulatorRef = useRef(0);
 
   /**
@@ -324,6 +333,33 @@ export function useJourneyAudio(): {
       osc.stop(t0 + 1.4);
     });
   }, []);
+
+  /**
+   * Tiếng chạm giấy cực nhẹ khi mở ảnh kỷ niệm.
+   */
+  const playPhotoOpenCue = useCallback(
+    (ctx: AudioContext, dest: AudioNode, noiseBuf: AudioBuffer) => {
+      const now = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1250, now);
+      bp.Q.value = 1.2;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.025, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(dest);
+      src.start(now);
+      src.stop(now + 0.16);
+    },
+    []
+  );
 
   /**
    * Hợp âm pha lê rất nhỏ khi mở lá thư cuối cùng.
@@ -565,6 +601,33 @@ export function useJourneyAudio(): {
       tunnelGain.connect(ambientBus);
       tunnelSrc.start();
 
+      // === Layer: Luminous Crystal Cave Shimmer Resonance ===
+      const crystalOscA = ctx.createOscillator();
+      crystalOscA.type = 'sine';
+      crystalOscA.frequency.value = 587.33; // D5 subtle shimmer
+      const crystalOscB = ctx.createOscillator();
+      crystalOscB.type = 'sine';
+      crystalOscB.frequency.value = 880.0; // A5 soft harmonic
+      const crystalLfo = ctx.createOscillator();
+      crystalLfo.frequency.value = 0.18;
+      const crystalLfoDepth = ctx.createGain();
+      crystalLfoDepth.gain.value = 0.012;
+      const crystalAmp = ctx.createGain();
+      crystalAmp.gain.value = 0.024;
+      crystalLfo.connect(crystalLfoDepth);
+      crystalLfoDepth.connect(crystalAmp.gain);
+
+      const crystalCaveGain = ctx.createGain();
+      crystalCaveGain.gain.value = 0;
+      crystalCaveGainRef.current = crystalCaveGain;
+      crystalOscA.connect(crystalAmp);
+      crystalOscB.connect(crystalAmp);
+      crystalAmp.connect(crystalCaveGain);
+      crystalCaveGain.connect(ambientBus);
+      crystalOscA.start();
+      crystalOscB.start();
+      crystalLfo.start();
+
       // === Layer: Station Platform Calm Ambience ===
       const stationSrc = ctx.createBufferSource();
       stationSrc.buffer = brownBuf;
@@ -714,6 +777,7 @@ export function useJourneyAudio(): {
       if (journeyStore.introStage === 'waiting') {
         lastPlayedIntroTicketSeqRef.current = 0;
         lastPlayedIntroDepartSeqRef.current = 0;
+        lastPlayedPhotoSeqRef.current = 0;
       }
 
       const ctx = ctxRef.current;
@@ -736,12 +800,23 @@ export function useJourneyAudio(): {
         oceanGainRef.current?.gain.setTargetAtTime(mix.oceanGain, now, 0.22);
         oceanLfoRef.current?.frequency.setTargetAtTime(mix.oceanSwellHz, now, 0.3);
         tunnelGainRef.current?.gain.setTargetAtTime(mix.tunnelGain, now, 0.2);
+        crystalCaveGainRef.current?.gain.setTargetAtTime(mix.crystalCaveGain, now, 0.24);
         cricketGainRef.current?.gain.setTargetAtTime(mix.cricketGain * 0.028, now, 0.35);
         stationAmbienceGainRef.current?.gain.setTargetAtTime(
           mix.stationAmbienceGain,
           now,
           0.25
         );
+
+        if (
+          journeyStore.photoInteractSeq > 0 &&
+          journeyStore.photoInteractSeq !== lastPlayedPhotoSeqRef.current &&
+          ambientBusRef.current &&
+          brownBufRef.current
+        ) {
+          lastPlayedPhotoSeqRef.current = journeyStore.photoInteractSeq;
+          playPhotoOpenCue(ctx, ambientBusRef.current, brownBufRef.current);
+        }
 
         // One-shot intro cues (ticket reveal chime + first departure into Chặng 1)
         if (
@@ -851,6 +926,7 @@ export function useJourneyAudio(): {
     playCardRevealChime,
     playChugTick,
     playDepartureCue,
+    playPhotoOpenCue,
     playStationArrivalBell,
     playTicketRevealNote,
     playTrainBrake,

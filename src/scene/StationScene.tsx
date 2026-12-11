@@ -352,7 +352,7 @@ export function StationScene() {
         />
       ))}
       <StationBuilding
-        anchorProgress={0.99}
+        anchorProgress={0.985}
         title="GÓC NHỎ CUỐI SÂN GA"
         subtitle="Điểm dừng hành trình"
         theme="final-corner"

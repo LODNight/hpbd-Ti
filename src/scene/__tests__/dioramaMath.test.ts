@@ -12,16 +12,16 @@ describe('2.5D diorama and weather math', () => {
   });
 
   it('crossfades the 5 storybook backdrops smoothly and sums weights to 1', () => {
-    const samples = [0, 0.08, 0.2, 0.285, 0.365, 0.44, 0.58, 0.78, 0.95, 1];
+    const samples = [0, 0.06, 0.19, 0.265, 0.34, 0.395, 0.51, 0.615, 0.78, 0.95, 1];
     for (const p of samples) {
       const weights = computeBackdropWeights(p);
       const sum = weights.reduce((a, b) => a + b, 0);
       expect(sum).toBeCloseTo(1, 5);
     }
     expect(computeBackdropWeights(0.06)[0]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.2)[1]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.36)[2]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.58)[3]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.19)[1]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.34)[2]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.615)[3]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.82)[4]).toBeCloseTo(1, 5);
   });
 

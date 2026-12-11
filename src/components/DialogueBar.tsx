@@ -44,10 +44,10 @@ export function DialogueBar() {
         <AnimatePresence mode="wait">
           <motion.p
             key={beat.id}
-            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4, filter: 'blur(3px)' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, filter: 'blur(2px)' }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
             className={`line-clamp-3 text-xs leading-relaxed sm:text-sm md:text-[15px] ${
               isTransition
                 ? 'font-serif-story italic font-medium text-[#4d6355]'

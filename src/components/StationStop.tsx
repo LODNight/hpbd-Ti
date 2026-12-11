@@ -33,8 +33,7 @@ export function StationStop() {
   const station = CHAPTER_STATIONS.find((s) => s.id === activeStationId) ?? null;
   const atStation =
     station !== null &&
-    (stationPhase === 'idle' ||
-      (stationPhase === 'arriving' && Math.abs(journeyStore.velocity) < 0.0018)) &&
+    stationPhase === 'idle' &&
     !isPhotoOpen &&
     !endingTriggered;
 
@@ -79,7 +78,7 @@ export function StationStop() {
               className={`pointer-events-auto relative max-h-[58dvh] w-full max-w-lg overflow-y-auto rounded-2xl px-5 py-3 text-left [@media(min-height:540px)]:max-h-[62dvh] [@media(min-height:540px)]:px-7 [@media(min-height:540px)]:py-5 ${
                 isBirthday
                   ? 'handwritten-letter border border-[#d6c6ac] text-[#382f28]'
-                  : 'dialogue-glass text-[#2c332e]'
+                  : 'paper-card border border-[#d6c8b0] text-[#2c332e]'
               }`}
             >
               <button

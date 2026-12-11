@@ -7,7 +7,7 @@ import { computeAtmospherePalette, type IntroStage, type StationTravelPhase } fr
 
 /**
  * Hỗn hợp âm thanh theo tiến độ hành trình và trạng thái bến ga.
- * Mọi lớp đều là hàm liên tục của `progress` + `stationPhase` giúp chuyển cảnh & vào/rời ga êm ái.
+ * Mọi lớp đều là hàm liên tục của `progress` + `stationPhase` giúp chuyển cảnh, qua Hang Pha Lê & vào/rời ga êm ái.
  */
 export interface AudioMix {
   /** Nhạc nền (hộp nhạc / piano + strings, hoặc bgm.mp3 nếu có) */
@@ -16,18 +16,20 @@ export interface AudioMix {
   lowPassHz: number;
   /** Mưa (Chặng 2B biển bão) */
   rainGain: number;
-  /** Gió: gió nhẹ đồng cỏ, gió hẻm núi, gió bão ngoài biển */
+  /** Gió: gió nhẹ đồng cỏ, gió hẻm núi, gió bão ngoài biển, gió khi ra khỏi Hang Pha Lê */
   windGain: number;
   /** Tần số trung tâm của gió */
   windToneHz: number;
-  /** Chim hót ở đồng cỏ và thảo nguyên hoa */
+  /** Chim hót ở đồng cỏ và thảo nguyên hoa ngoài trời (lặng dần bên trong Hang Pha Lê) */
   birdGain: number;
   /** Sóng biển vỗ */
   oceanGain: number;
   /** Nhịp sóng dâng (Hz) */
   oceanSwellHz: number;
-  /** Tiếng vọng trầm trong đường hầm */
+  /** Tiếng vọng trầm trong đường hầm Chặng 2 */
   tunnelGain: number;
+  /** Cộng hưởng lung linh dịu nhẹ bên trong Hang Pha Lê Chặng 3 */
+  crystalCaveGain: number;
   /** Tiếng côn trùng / dế kêu đêm */
   cricketGain: number;
   /** Không khí yên tĩnh sân ga khi tàu vào/dừng tại bến ga */
@@ -36,7 +38,7 @@ export interface AudioMix {
   melodyDensity: number;
   /** Sấm xa có thể vang khi bão đủ lớn */
   thunderEnabled: boolean;
-  /** Cấu hình hòa âm & âm sắc theo từng chặng hiện tại */
+  /** Cấu hình hòa âm & âm sắc theo từng chặng / phân đoạn hiện tại */
   chapterMusicProfile: ChapterMusicProfile;
   /** Đang dừng nghỉ cảm xúc tại sân ga */
   isStationIdle: boolean;
@@ -57,17 +59,18 @@ export function resolveChapterMusicProfile(
   isFinalLetterOpen = false
 ): ChapterMusicProfile {
   const p = clamp01(Number.isFinite(progress) ? progress : 0);
-  if (isFinalLetterOpen || p >= 0.965) {
+  if (isFinalLetterOpen || p >= 0.962) {
     return 'final-letter';
   }
   if (activeStationId) {
     const matched = CHAPTER_STATIONS.find((s) => s.id === activeStationId);
     if (matched) return matched.musicProfile;
   }
-  if (p < 0.14) return 'meadow';
-  if (p < 0.48) return 'hardship';
-  if (p < 0.67) return 'happiness';
-  if (p < 0.79) return 'birthday';
+  if (p < 0.13) return 'meadow';
+  if (p < 0.45) return 'hardship';
+  if (p < 0.562) return 'crystal-cave';
+  if (p < 0.675) return 'happiness';
+  if (p < 0.795) return 'birthday';
   return 'special';
 }
 
@@ -90,6 +93,7 @@ export function computeAudioMix(
       oceanGain: 0,
       oceanSwellHz: 0.09,
       tunnelGain: 0,
+      crystalCaveGain: 0,
       cricketGain: 0,
       stationAmbienceGain: 0.14,
       melodyDensity: 0.52,
@@ -100,9 +104,10 @@ export function computeAudioMix(
   }
   const atmo = computeAtmospherePalette(p);
 
-  const meadow = smoothstep(0.0, 0.025, p) * (1 - smoothstep(0.115, 0.16, p));
+  const meadow = smoothstep(0.0, 0.025, p) * (1 - smoothstep(0.105, 0.14, p));
   const night = atmo.nightFactor;
   const tunnel = atmo.tunnelDarkness;
+  const crystal = atmo.crystalCaveFactor;
   const weather = atmo.weatherIntensity;
   const dust = atmo.dustFactor;
   const petals = atmo.petalFactor;
@@ -119,7 +124,10 @@ export function computeAudioMix(
   const musicGain =
     (baseMusicGain * stationDamp) * (1 - finalQuiet) + finalLetterMult * finalQuiet;
 
-  const baseLowPassHz = Math.max(1800, 14000 - night * 10800 - tunnel * 9000 - weather * 4500);
+  const baseLowPassHz = Math.max(
+    1800,
+    14000 - night * 10800 - tunnel * 9000 - weather * 4500 - crystal * 2800
+  );
   const stationFilterMult = isStationIdle ? 0.78 : isArriving ? 0.88 : 1;
   const lowPassHz = Math.max(
     1150,
@@ -141,15 +149,16 @@ export function computeAudioMix(
     lowPassHz,
     rainGain: weather * 0.14 * (isStationIdle ? 0.6 : 1),
     windGain:
-      (meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06) *
+      (meadow * 0.08 + dust * 0.15 + weather * 0.12 + petals * 0.06 + crystal * 0.025) *
         (1 - finalQuiet) *
         (isStationIdle ? 0.68 : 1) +
       0.04 * finalQuiet,
     windToneHz: 260 + dust * 220 + weather * 140,
-    birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
+    birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night) * (1 - crystal * 0.9),
     oceanGain: atmo.oceanFactor * (0.14 + weather * 0.16) * (isStationIdle ? 0.65 : 1),
     oceanSwellHz: 0.09 + weather * 0.22,
     tunnelGain: tunnel * 0.42,
+    crystalCaveGain: crystal * 0.32 * (isStationIdle ? 0.5 : 1),
     cricketGain: atmo.fireflyFactor * (0.26 - finalQuiet * 0.19),
     stationAmbienceGain,
     melodyDensity: clamp01(

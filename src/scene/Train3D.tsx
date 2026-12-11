@@ -31,6 +31,7 @@ export function Train3D() {
   const doorAnchorRef = useRef<THREE.Object3D>(null);
   const doorGlowRef = useRef<THREE.PointLight>(null);
   const headLightRef = useRef<THREE.PointLight>(null);
+  const crystalBounceLightRef = useRef<THREE.PointLight>(null);
   const smokeRef = useRef<THREE.InstancedMesh>(null);
 
   const { camera, size } = useThree();
@@ -86,6 +87,11 @@ export function Train3D() {
       headLightRef.current.intensity = 0.4 + darkNeed * 4.2;
     }
 
+    // Subtle lavender-blue crystal glow reflected on train roof & cars inside Crystal Cave
+    if (crystalBounceLightRef.current) {
+      crystalBounceLightRef.current.intensity = atmo.crystalCaveFactor * 1.65;
+    }
+
     // Project Stage 5 door world position into screen coordinates for EndingCard launch
     if (doorAnchorRef.current && p > 0.82) {
       doorAnchorRef.current.getWorldPosition(tempVec);
@@ -136,6 +142,14 @@ export function Train3D() {
 
   return (
     <group ref={trainGroupRef} position={[-0.25, -1.06, 0.4]}>
+      <pointLight
+        ref={crystalBounceLightRef}
+        position={[0, 2.25, 1.4]}
+        color="#b8d4ff"
+        intensity={0}
+        distance={8}
+        decay={1.8}
+      />
       {/* === LOCOMOTIVE === */}
       <group position={[1.45, 0, 0]}>
         {/* Chassis */}
