@@ -1,0 +1,91 @@
+import { describe, it, expect } from 'vitest';
+import {
+  clampProgress,
+  stepInertia,
+  getStageAtProgress,
+  getDialogueAtProgress,
+  computeMemoryTransform,
+  computeAtmospherePalette,
+  computeStage5DoorProgress,
+} from '../journeyStore';
+import { MEMORY_PHOTOS } from '../../data/journey';
+
+describe('journeyStore pure math', () => {
+  it('clamps out-of-bounds and NaN progress cleanly inside [0, 1]', () => {
+    expect(clampProgress(-0.5)).toBe(0);
+    expect(clampProgress(1.8)).toBe(1);
+    expect(clampProgress(Number.NaN)).toBe(0);
+    expect(clampProgress(0.42)).toBeCloseTo(0.42, 5);
+  });
+
+  it('converges inertia monotonically and reverses cleanly without NaN on large dt', () => {
+    const forward = stepInertia(0.1, 0.4, 0.016);
+    expect(forward.next).toBeGreaterThan(0.1);
+    expect(forward.next).toBeLessThan(0.4);
+    expect(forward.velocity).toBeGreaterThan(0);
+
+    const reverse = stepInertia(0.6, 0.2, 0.016);
+    expect(reverse.next).toBeLessThan(0.6);
+    expect(reverse.velocity).toBeLessThan(0);
+
+    const hugeDt = stepInertia(0.1, 0.9, 5.0);
+    expect(Number.isFinite(hugeDt.next)).toBe(true);
+    expect(hugeDt.next).toBeLessThanOrEqual(1);
+  });
+
+  it('resolves stage id across all 6 segments', () => {
+    expect(getStageAtProgress(0.02)).toBe('station-start');
+    expect(getStageAtProgress(0.15)).toBe('meadow');
+    expect(getStageAtProgress(0.35)).toBe('mountains');
+    expect(getStageAtProgress(0.55)).toBe('storm');
+    expect(getStageAtProgress(0.66)).toBe('tunnel-flowers');
+    expect(getStageAtProgress(0.78)).toBe('tunnel-flowers');
+    expect(getStageAtProgress(0.95)).toBe('station-end');
+  });
+
+  it('returns null dialogue at opening station and active beat inside meadow', () => {
+    expect(getDialogueAtProgress(0.01)).toBeNull();
+    const beat = getDialogueAtProgress(0.17);
+    expect(beat).not.toBeNull();
+    expect(beat?.stageId).toBe('meadow');
+  });
+
+  it('computes atmosphere factors for storm, tunnel, flower meadow, and nightfall', () => {
+    const storm = computeAtmospherePalette(0.55);
+    expect(storm.rainFactor).toBeGreaterThan(0.8);
+
+    const tunnel = computeAtmospherePalette(0.66);
+    expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
+
+    const flowers = computeAtmospherePalette(0.76);
+    expect(flowers.tunnelDarkness).toBeLessThan(0.1);
+    expect(flowers.petalFactor).toBeGreaterThan(0.7);
+
+    const night = computeAtmospherePalette(0.95);
+    expect(night.nightFactor).toBeGreaterThan(0.8);
+    expect(night.fireflyFactor).toBeGreaterThan(0.6);
+  });
+
+  it('keeps floating memory cards within the upper 52% vertical band', () => {
+    const photo = MEMORY_PHOTOS[0];
+    const far = computeMemoryTransform(photo, 0.8, 844, 390);
+    expect(far.visible).toBe(false);
+
+    const near = computeMemoryTransform(photo, photo.appearAt, 844, 390);
+    expect(near.visible).toBe(true);
+    expect(near.opacity).toBeGreaterThan(0.8);
+    expect(near.y).toBeGreaterThanOrEqual(0);
+    expect(near.y).toBeLessThanOrEqual(390 * 0.44);
+  });
+
+  it('opens Stage 5 train door only when stopped at final station and closes when dragging back', () => {
+    expect(computeStage5DoorProgress(0, 0.8, 0, 0.016)).toBe(0);
+    expect(computeStage5DoorProgress(0, 0.98, 0.05, 0.016)).toBe(0);
+
+    const opening = computeStage5DoorProgress(0, 0.98, 0.0002, 0.05);
+    expect(opening).toBeGreaterThan(0);
+
+    const closing = computeStage5DoorProgress(0.8, 0.85, -0.02, 0.05);
+    expect(closing).toBeLessThan(0.8);
+  });
+});
