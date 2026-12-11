@@ -12,7 +12,7 @@ export function wrapHorizontal(value: number, min: number, max: number): number 
  * Tính độ sáng tia chớp dịu ở Chặng 3 (tối đa 0.45 để không gây chói mắt).
  */
 export function computeLightningFlash(timeSec: number, rainFactor: number): number {
-  if (rainFactor <= 0.15) return 0;
+  if (rainFactor <= 0.25) return 0;
   const cycle = timeSec % 4.6;
   let pulse = 0;
   if (cycle > 1.8 && cycle < 2.12) {
@@ -23,13 +23,13 @@ export function computeLightningFlash(timeSec: number, rainFactor: number): numb
   return Math.min(0.45, Math.max(0, pulse * 0.45 * rainFactor));
 }
 
-const ROCK_COUNT = 22;
-const RAIN_COUNT = 120;
-const PETAL_COUNT = 55;
+const DUST_COUNT = 110;
+const RAIN_COUNT = 160;
+const PETAL_COUNT = 65;
 const FIREFLY_COUNT = 28;
 
 export function WeatherEffects() {
-  const rocksRef = useRef<THREE.InstancedMesh>(null);
+  const dustRef = useRef<THREE.InstancedMesh>(null);
   const rainRef = useRef<THREE.InstancedMesh>(null);
   const petalsRef = useRef<THREE.InstancedMesh>(null);
   const firefliesRef = useRef<THREE.InstancedMesh>(null);
@@ -37,13 +37,16 @@ export function WeatherEffects() {
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  const rockSeeds = useMemo(
+  // Stage 2: Swirling canyon sand & dust particles (replaces falling rocks)
+  const dustSeeds = useMemo(
     () =>
-      Array.from({ length: ROCK_COUNT }, (_, i) => ({
-        x: -6 + (i / ROCK_COUNT) * 14,
-        phase: (i * 0.37) % 1,
-        speed: 0.45 + (i % 4) * 0.14,
-        size: 0.08 + (i % 3) * 0.045,
+      Array.from({ length: DUST_COUNT }, (_, i) => ({
+        x: -10 + ((i * 1.91) % 20),
+        y: -1.4 + ((i * 0.73) % 5.6),
+        z: -3.2 + (i % 6) * 0.85,
+        speed: 2.2 + (i % 5) * 0.75,
+        size: 0.06 + (i % 4) * 0.045,
+        phase: i * 0.65,
       })),
     []
   );
@@ -54,7 +57,7 @@ export function WeatherEffects() {
         x: -10 + ((i * 1.73) % 20),
         y: -2 + ((i * 2.41) % 8),
         z: -3.5 + (i % 6) * 0.9,
-        speed: 7.5 + (i % 5) * 1.1,
+        speed: 7.0 + (i % 5) * 1.35,
       })),
     []
   );
@@ -87,42 +90,43 @@ export function WeatherEffects() {
     const t = state.clock.elapsedTime;
     const atmo = computeAtmospherePalette(journeyStore.progress);
 
-    // Stage 2: Small tumbling pebbles/rocks
-    if (rocksRef.current) {
-      const visible = atmo.rockfallFactor > 0.02;
-      rocksRef.current.visible = visible;
+    // Stage 2: Swirling canyon sand & dust haze
+    if (dustRef.current) {
+      const visible = atmo.dustFactor > 0.02;
+      dustRef.current.visible = visible;
       if (visible) {
-        for (let i = 0; i < ROCK_COUNT; i++) {
-          const r = rockSeeds[i];
-          const fall = (r.phase + t * r.speed) % 1;
-          const rx = r.x + fall * 1.3;
-          const ry = 2.6 - fall * 3.8;
-          dummy.position.set(rx, ry, -2.8);
-          dummy.rotation.set(t * 2 + i, t * 1.5, i);
-          dummy.scale.setScalar(r.size * atmo.rockfallFactor);
+        for (let i = 0; i < DUST_COUNT; i++) {
+          const d = dustSeeds[i];
+          const dx = wrapHorizontal(d.x - t * d.speed, -11, 11);
+          const dy = d.y + Math.sin(t * 1.8 + d.phase) * 0.25;
+          dummy.position.set(dx, dy, d.z);
+          dummy.rotation.set(0, 0, -0.08);
+          dummy.scale.set(d.size * 2.6 * atmo.dustFactor, d.size * 0.7 * atmo.dustFactor, 1);
           dummy.updateMatrix();
-          rocksRef.current.setMatrixAt(i, dummy.matrix);
+          dustRef.current.setMatrixAt(i, dummy.matrix);
         }
-        rocksRef.current.instanceMatrix.needsUpdate = true;
+        dustRef.current.instanceMatrix.needsUpdate = true;
       }
     }
 
-    // Stage 3: Slanted soft rain & gentle lightning
+    // Stage 3: Escalating windswept rain & soft lightning over open ocean
     if (rainRef.current) {
       const visible = atmo.rainFactor > 0.02;
       rainRef.current.visible = visible;
       if (visible) {
+        const windSlant = 0.16 + atmo.rainFactor * 0.32;
+        const speedMult = 0.65 + atmo.rainFactor * 0.85;
         for (let i = 0; i < RAIN_COUNT; i++) {
           const drop = rainSeeds[i];
-          drop.y -= drop.speed * dt;
-          drop.x -= drop.speed * 0.22 * dt;
+          drop.y -= drop.speed * speedMult * dt;
+          drop.x -= drop.speed * windSlant * speedMult * dt;
           if (drop.y < -2.4) {
             drop.y = 5.8;
-            drop.x = -10 + ((i * 1.73 + t * 2) % 20);
+            drop.x = wrapHorizontal(drop.x + 12, -10, 10);
           }
           dummy.position.set(drop.x, drop.y, drop.z);
-          dummy.rotation.set(0, 0, -0.22);
-          dummy.scale.set(0.018, 0.36 * atmo.rainFactor, 0.018);
+          dummy.rotation.set(0, 0, -windSlant);
+          dummy.scale.set(0.018, (0.22 + atmo.rainFactor * 0.28) * atmo.rainFactor, 0.018);
           dummy.updateMatrix();
           rainRef.current.setMatrixAt(i, dummy.matrix);
         }
@@ -183,16 +187,16 @@ export function WeatherEffects() {
         intensity={0}
       />
 
-      {/* Stage 2: Small falling rocks */}
-      <instancedMesh ref={rocksRef} args={[undefined, undefined, ROCK_COUNT]} visible={false}>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color="#7d776f" roughness={0.95} />
+      {/* Stage 2: Canyon blowing sand & warm dust haze */}
+      <instancedMesh ref={dustRef} args={[undefined, undefined, DUST_COUNT]} visible={false}>
+        <circleGeometry args={[1, 8]} />
+        <meshBasicMaterial color="#e6c79c" transparent opacity={0.42} depthWrite={false} />
       </instancedMesh>
 
-      {/* Stage 3: Soft slanted rain streaks */}
+      {/* Stage 3: Escalating windswept rain streaks over open ocean */}
       <instancedMesh ref={rainRef} args={[undefined, undefined, RAIN_COUNT]} visible={false}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial color="#d8e6f2" transparent opacity={0.55} />
+        <meshBasicMaterial color="#d8e6f2" transparent opacity={0.58} />
       </instancedMesh>
 
       {/* Stage 4b: Drifting pastel petals */}

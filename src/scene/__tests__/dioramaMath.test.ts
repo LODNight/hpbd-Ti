@@ -19,7 +19,7 @@ describe('2.5D diorama and weather math', () => {
       expect(sum).toBeCloseTo(1, 5);
     }
     expect(computeBackdropWeights(0.1)[0]).toBeCloseTo(1, 5);
-    expect(computeBackdropWeights(0.38)[1]).toBeCloseTo(1, 5);
+    expect(computeBackdropWeights(0.33)[1]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.55)[2]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.78)[3]).toBeCloseTo(1, 5);
     expect(computeBackdropWeights(0.95)[4]).toBeCloseTo(1, 5);

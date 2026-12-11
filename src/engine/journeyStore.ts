@@ -13,8 +13,10 @@ export interface AtmospherePalette {
   lightIntensity: number;
   tunnelDarkness: number;
   nightFactor: number;
+  dustFactor: number;
+  oceanFactor: number;
+  /** Sóng & mưa gió tăng dần theo scroll từ biển lặng (0.42–0.47) -> giông bão lớn (0.52–0.58) */
   rainFactor: number;
-  rockfallFactor: number;
   petalFactor: number;
   fireflyFactor: number;
 }
@@ -114,12 +116,13 @@ interface PaletteStop {
 
 const PALETTE_STOPS: PaletteStop[] = [
   { at: 0.0, skyTop: '#b7d4df', skyBottom: '#f7efe1', fogColor: '#efeae0', lightIntensity: 1.15 },
-  { at: 0.18, skyTop: '#a8cfdc', skyBottom: '#f4eedf', fogColor: '#eaf0e7', lightIntensity: 1.2 },
-  { at: 0.37, skyTop: '#8aa0b2', skyBottom: '#d8dfe4', fogColor: '#cfd7dc', lightIntensity: 0.95 },
-  { at: 0.53, skyTop: '#56697a', skyBottom: '#93a3b0', fogColor: '#7b8c9a', lightIntensity: 0.72 },
-  { at: 0.665, skyTop: '#1c222b', skyBottom: '#29303b', fogColor: '#1f242d', lightIntensity: 0.35 },
-  { at: 0.8, skyTop: '#c4dff0', skyBottom: '#fce8dc', fogColor: '#f6ebe2', lightIntensity: 1.28 },
-  { at: 0.91, skyTop: '#4e5478', skyBottom: '#c98f79', fogColor: '#7a687c', lightIntensity: 0.72 },
+  { at: 0.15, skyTop: '#a8cfdc', skyBottom: '#f4eedf', fogColor: '#eaf0e7', lightIntensity: 1.2 },
+  { at: 0.33, skyTop: '#c49d7e', skyBottom: '#eddac3', fogColor: '#dfc6ab', lightIntensity: 1.05 },
+  { at: 0.45, skyTop: '#7e99ab', skyBottom: '#c9d7df', fogColor: '#b5c6d1', lightIntensity: 0.92 },
+  { at: 0.55, skyTop: '#4a5f73', skyBottom: '#8196a6', fogColor: '#697d8e', lightIntensity: 0.68 },
+  { at: 0.64, skyTop: '#1c222b', skyBottom: '#29303b', fogColor: '#1f242d', lightIntensity: 0.35 },
+  { at: 0.79, skyTop: '#c4dff0', skyBottom: '#fce8dc', fogColor: '#f6ebe2', lightIntensity: 1.28 },
+  { at: 0.92, skyTop: '#4e5478', skyBottom: '#c98f79', fogColor: '#7a687c', lightIntensity: 0.72 },
   { at: 1.0, skyTop: '#1a2238', skyBottom: '#34415e', fogColor: '#252f47', lightIntensity: 0.45 },
 ];
 
@@ -142,12 +145,14 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     skyBottom: lerpHex(prev.skyBottom, next.skyBottom, t),
     fogColor: lerpHex(prev.fogColor, next.fogColor, t),
     lightIntensity: prev.lightIntensity + (next.lightIntensity - prev.lightIntensity) * t,
-    rockfallFactor: bell(p, 0.27, 0.32, 0.43, 0.47),
-    rainFactor: bell(p, 0.45, 0.49, 0.57, 0.61),
-    tunnelDarkness: bell(p, 0.595, 0.62, 0.71, 0.735),
-    petalFactor: bell(p, 0.725, 0.75, 0.85, 0.88),
-    nightFactor: smoothstep(0.86, 0.95, p),
-    fireflyFactor: smoothstep(0.88, 0.95, p),
+    dustFactor: bell(p, 0.23, 0.28, 0.39, 0.43),
+    oceanFactor: bell(p, 0.41, 0.44, 0.57, 0.6),
+    // Calm ocean first (0.42-0.46), then waves + rain + wind + lightning intensify with scroll (0.46-0.59)
+    rainFactor: bell(p, 0.46, 0.525, 0.575, 0.6),
+    tunnelDarkness: bell(p, 0.585, 0.61, 0.675, 0.7),
+    petalFactor: bell(p, 0.685, 0.715, 0.865, 0.9),
+    nightFactor: smoothstep(0.88, 0.96, p),
+    fireflyFactor: smoothstep(0.89, 0.96, p),
   };
 }
 

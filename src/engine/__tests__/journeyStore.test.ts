@@ -50,18 +50,26 @@ describe('journeyStore pure math', () => {
     expect(beat?.stageId).toBe('meadow');
   });
 
-  it('computes atmosphere factors for storm, tunnel, flower meadow, and nightfall', () => {
+  it('computes atmosphere factors for canyon dust, calm-to-storm ocean, tunnel, flower meadow, and nightfall', () => {
+    const canyon = computeAtmospherePalette(0.33);
+    expect(canyon.dustFactor).toBeGreaterThan(0.8);
+
+    const calmSea = computeAtmospherePalette(0.45);
+    expect(calmSea.oceanFactor).toBeGreaterThan(0.8);
+    expect(calmSea.rainFactor).toBe(0);
+
     const storm = computeAtmospherePalette(0.55);
+    expect(storm.oceanFactor).toBeGreaterThan(0.8);
     expect(storm.rainFactor).toBeGreaterThan(0.8);
 
-    const tunnel = computeAtmospherePalette(0.66);
+    const tunnel = computeAtmospherePalette(0.64);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
 
     const flowers = computeAtmospherePalette(0.8);
     expect(flowers.tunnelDarkness).toBeLessThan(0.1);
     expect(flowers.petalFactor).toBeGreaterThan(0.7);
 
-    const night = computeAtmospherePalette(0.95);
+    const night = computeAtmospherePalette(0.96);
     expect(night.nightFactor).toBeGreaterThan(0.8);
     expect(night.fireflyFactor).toBeGreaterThan(0.6);
   });

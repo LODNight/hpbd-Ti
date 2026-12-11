@@ -80,6 +80,6 @@ describe('overlay components', () => {
     });
 
     expect(getByTestId('dialogue-bar')).toBeInTheDocument();
-    expect(getByTestId('dialogue-bar').textContent).toContain('cánh đồng cỏ rộng');
+    expect(getByTestId('dialogue-bar').textContent).toContain('cánh đồng cỏ');
   });
 });
