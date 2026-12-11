@@ -74,7 +74,7 @@ describe('overlay components', () => {
     expect(queryByTestId('dialogue-bar')).not.toBeInTheDocument();
 
     act(() => {
-      journeyStore.progress = 0.17;
+      journeyStore.progress = 0.09;
       journeyStore.activeDialogueId = 'b-02';
       journeyStore.notify();
     });

@@ -54,19 +54,19 @@ describe('journeyStore pure math', () => {
     const canyon = computeAtmospherePalette(0.33);
     expect(canyon.dustFactor).toBeGreaterThan(0.8);
 
-    const calmSea = computeAtmospherePalette(0.45);
+    const calmSea = computeAtmospherePalette(0.425);
     expect(calmSea.oceanFactor).toBeGreaterThan(0.8);
     expect(calmSea.rainFactor).toBe(0);
 
-    const storm = computeAtmospherePalette(0.55);
+    const storm = computeAtmospherePalette(0.54);
     expect(storm.oceanFactor).toBeGreaterThan(0.8);
     expect(storm.rainFactor).toBeGreaterThan(0.8);
 
-    const tunnel = computeAtmospherePalette(0.64);
+    const tunnel = computeAtmospherePalette(0.635);
     expect(tunnel.tunnelDarkness).toBeGreaterThan(0.8);
     expect(tunnel.tunnelExitBloom).toBe(0);
 
-    const exitBloom = computeAtmospherePalette(0.705);
+    const exitBloom = computeAtmospherePalette(0.695);
     expect(exitBloom.tunnelExitBloom).toBeGreaterThan(0.8);
 
     const flowers = computeAtmospherePalette(0.8);

@@ -33,11 +33,11 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export function computeBackdropWeights(progress: number): [number, number, number, number, number] {
   const p = Math.min(Math.max(Number.isFinite(progress) ? progress : 0, 0), 1);
-  const t12 = smoothstep(0.21, 0.27, p); // meadow -> grand canyon
-  const t23 = smoothstep(0.39, 0.45, p); // grand canyon -> open ocean
-  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.625 - 0.665)
-  const t34 = smoothstep(0.625, 0.665, p);
-  const t45 = smoothstep(0.87, 0.93, p); // extended flower meadow -> starry night
+  const t12 = smoothstep(0.19, 0.25, p); // meadow -> grand canyon
+  const t23 = smoothstep(0.37, 0.43, p); // grand canyon -> open ocean
+  // Swap ocean storm -> flower meadow completely inside the darkest center of the tunnel (0.615 - 0.655)
+  const t34 = smoothstep(0.615, 0.655, p);
+  const t45 = smoothstep(0.86, 0.92, p); // extended flower meadow -> starry night
 
   const w1 = 1 - t12;
   const w2 = t12 * (1 - t23);
@@ -716,7 +716,7 @@ export function DioramaWorld() {
     }
 
     // Scroll painterly foreground ground texture smoothly at railway speed & adapt color to canyon/ocean/night
-    groundGrassTex.offset.x = p * WORLD_SPAN * 0.7;
+    groundGrassTex.offset.x = p * WORLD_SPAN * 0.93;
     if (groundMatRef.current) {
       if (atmo.nightFactor > 0.2) {
         tempGroundTint.set('#6d7d94');
@@ -733,7 +733,7 @@ export function DioramaWorld() {
     }
 
     if (trackTiesRef.current) {
-      const scroll = (p * WORLD_SPAN * 2) % 0.6;
+      const scroll = (p * WORLD_SPAN * 2.67) % 0.6;
       for (let i = 0; i < TIE_COUNT; i++) {
         const tx = -16 + i * 0.6 - scroll;
         dummy.position.set(tx, -1.16, 0.4);
@@ -812,9 +812,9 @@ export function DioramaWorld() {
         <meshStandardMaterial color="#735b49" roughness={0.9} />
       </instancedMesh>
 
-      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.59) & EXIT INTO LONG FLOWER MEADOW (0.69) === */}
-      <MountainCavePortal anchorProgress={0.59} isExit={false} />
-      <MountainCavePortal anchorProgress={0.69} isExit={true} />
+      {/* === MOUNTAINSIDE CLIFF CAVE ENTRANCE (0.58) & EXIT INTO LONG FLOWER MEADOW (0.68) === */}
+      <MountainCavePortal anchorProgress={0.58} isExit={false} />
+      <MountainCavePortal anchorProgress={0.68} isExit={true} />
 
       {/* === TUNNEL INTERIOR DARKENING (behind Train3D so headlamp & windows glow brightly) === */}
       <mesh position={[0, 2.1, -0.35]}>

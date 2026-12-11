@@ -68,7 +68,7 @@ export function getStageAtProgress(progress: number): StageId {
 
 export function getDialogueAtProgress(progress: number): DialogueBeat | null {
   const p = clampProgress(progress);
-  if (p < 0.06) return null;
+  if (p < 0.03) return null;
   let active: DialogueBeat | null = null;
   for (const beat of DIALOGUE_BEATS) {
     if (p >= beat.at) {
@@ -147,18 +147,18 @@ export function computeAtmospherePalette(progress: number): AtmospherePalette {
     skyBottom: lerpHex(prev.skyBottom, next.skyBottom, t),
     fogColor: lerpHex(prev.fogColor, next.fogColor, t),
     lightIntensity: prev.lightIntensity + (next.lightIntensity - prev.lightIntensity) * t,
-    dustFactor: bell(p, 0.23, 0.28, 0.39, 0.43),
-    // Keep ocean alive smoothly until the train is sheltered inside the mountain cliff (0.615)
-    oceanFactor: bell(p, 0.41, 0.44, 0.585, 0.62),
-    // Calm ocean first (0.42-0.46), then waves + rain + wind + lightning intensify, tapering gently into the cave
-    rainFactor: bell(p, 0.46, 0.525, 0.575, 0.615),
-    // Silky-smooth S-curve darkness inside the cave (peak dark 0.62 - 0.67 where backdrop swaps invisibly)
-    tunnelDarkness: bell(p, 0.58, 0.62, 0.67, 0.715),
+    dustFactor: bell(p, 0.21, 0.26, 0.37, 0.41),
+    // Keep ocean alive smoothly until the train is sheltered inside the mountain cliff (0.61)
+    oceanFactor: bell(p, 0.39, 0.42, 0.575, 0.61),
+    // Calm ocean first (0.40-0.44), then waves + rain + wind + lightning intensify from 0.44
+    rainFactor: bell(p, 0.44, 0.51, 0.565, 0.605),
+    // Silky-smooth S-curve darkness inside the cave (peak dark 0.61 - 0.66 where backdrop swaps invisibly)
+    tunnelDarkness: bell(p, 0.57, 0.61, 0.66, 0.705),
     // Warm golden light bloom as the train emerges from the cave into the flower meadow
-    tunnelExitBloom: bell(p, 0.675, 0.7, 0.71, 0.75),
-    petalFactor: bell(p, 0.695, 0.73, 0.865, 0.9),
-    nightFactor: smoothstep(0.88, 0.96, p),
-    fireflyFactor: smoothstep(0.89, 0.96, p),
+    tunnelExitBloom: bell(p, 0.665, 0.69, 0.7, 0.74),
+    petalFactor: bell(p, 0.685, 0.72, 0.855, 0.89),
+    nightFactor: smoothstep(0.87, 0.94, p),
+    fireflyFactor: smoothstep(0.88, 0.94, p),
   };
 }
 
@@ -214,11 +214,11 @@ export function computeStage5DoorProgress(
   dt: number
 ): number {
   const safeDt = Math.min(Math.max(Number.isFinite(dt) ? dt : 0.016, 0.001), 0.05);
-  const atFinalStop = progress >= 0.96 && Math.abs(velocity) < 0.002;
+  const atFinalStop = progress >= 0.945 && Math.abs(velocity) < 0.002;
   if (atFinalStop) {
     return Math.min(1, currentDoor + safeDt * 0.85);
   }
-  if (progress < 0.92) {
+  if (progress < 0.9) {
     return Math.max(0, currentDoor - safeDt * 2.2);
   }
   return currentDoor;

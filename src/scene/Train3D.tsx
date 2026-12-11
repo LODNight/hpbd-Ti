@@ -5,7 +5,7 @@ import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
 
 export function computeWheelAngleDelta(velocity: number, dt: number): number {
   if (!Number.isFinite(velocity) || velocity === 0) return 0;
-  return -velocity * dt * 330;
+  return -velocity * dt * 440;
 }
 
 export function computeDoorSlideX(doorOpenProgress: number): number {
