@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import {
+  advanceEndingTimeline,
+  applyMilestoneResistance,
   clampProgress,
-  computeStage5DoorProgress,
+  getAdjacentMilestoneProgress,
   getDialogueAtProgress,
   getStageAtProgress,
   journeyStore,
@@ -11,20 +13,26 @@ import {
 export function useJourneyScroll(
   targetRef: RefObject<HTMLElement | null>,
   onFirstDrag?: () => void
-): { resetJourney: () => void } {
+): { resetJourney: () => void; stepJourney: (dir: -1 | 1) => void } {
   const onFirstDragRef = useRef(onFirstDrag);
   onFirstDragRef.current = onFirstDrag;
 
   const resetJourney = useCallback(() => {
-    journeyStore.targetProgress = 0;
-    journeyStore.progress = 0;
-    journeyStore.velocity = 0;
-    journeyStore.doorOpenProgress = 0;
-    journeyStore.endingTriggered = false;
-    journeyStore.endingDismissed = false;
-    journeyStore.isLocked = false;
-    journeyStore.activeStageId = 'station-start';
-    journeyStore.activeDialogueId = null;
+    journeyStore.reset();
+  }, []);
+
+  const stepJourney = useCallback((dir: -1 | 1) => {
+    if (journeyStore.isLocked) return;
+    onFirstDragRef.current?.();
+    if (!journeyStore.hasStarted) {
+      journeyStore.hasStarted = true;
+    }
+    const nextTarget = getAdjacentMilestoneProgress(journeyStore.targetProgress, dir);
+    journeyStore.targetProgress = nextTarget;
+    journeyStore.direction = dir;
+    if (nextTarget < 0.9) {
+      journeyStore.endingDismissed = false;
+    }
     journeyStore.notify();
   }, []);
 
@@ -33,7 +41,10 @@ export function useJourneyScroll(
     if (!el) return;
 
     let dragging = false;
+    let dragEngaged = false;
     let activePointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
     let lastX = 0;
     let rafId = 0;
     let lastTime = performance.now();
@@ -55,7 +66,10 @@ export function useJourneyScroll(
       // Unlock Safari iOS AudioContext synchronously inside a trusted pointerdown gesture
       onFirstDragRef.current?.();
       dragging = true;
+      dragEngaged = false;
       activePointerId = e.pointerId ?? 1;
+      startX = e.clientX;
+      startY = e.clientY;
       lastX = e.clientX;
       try {
         el.setPointerCapture(e.pointerId);
@@ -66,14 +80,32 @@ export function useJourneyScroll(
 
     const onPointerMove = (e: PointerEvent) => {
       if (!dragging || activePointerId !== (e.pointerId ?? 1) || journeyStore.isLocked) return;
+
+      if (!dragEngaged) {
+        const absDx = Math.abs(e.clientX - startX);
+        const absDy = Math.abs(e.clientY - startY);
+        if (absDx + absDy < 4) return;
+        // Guard against accidental vertical swipe gestures
+        if (absDy > absDx * 1.4) {
+          dragging = false;
+          activePointerId = null;
+          journeyStore.isDragging = false;
+          return;
+        }
+        dragEngaged = true;
+        journeyStore.isDragging = true;
+      }
+
       const dx = lastX - e.clientX; // dragging left (finger moves right->left) advances journey
       lastX = e.clientX;
       if (Math.abs(dx) < 0.25) return;
 
       const width = Math.max(el.clientWidth || window.innerWidth || 800, 320);
-      // Slow leisurely journey: 48 screen-widths of horizontal drag
-      const deltaProgress = dx / (width * 48);
-      journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
+      // Slow leisurely journey: 48 screen-widths of horizontal drag with soft milestone resistance
+      const rawDelta = dx / (width * 48);
+      const dampedDelta = applyMilestoneResistance(journeyStore.progress, rawDelta);
+      journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + dampedDelta);
+      journeyStore.direction = dx > 0 ? 1 : -1;
       if (journeyStore.targetProgress > 0.004) {
         markStarted();
       }
@@ -85,20 +117,38 @@ export function useJourneyScroll(
     const endDrag = (e: PointerEvent) => {
       if (activePointerId !== (e.pointerId ?? 1)) return;
       dragging = false;
+      dragEngaged = false;
       activePointerId = null;
+      if (journeyStore.isDragging) {
+        journeyStore.isDragging = false;
+      }
     };
 
     const onWheel = (e: WheelEvent) => {
       if (journeyStore.isLocked) return;
       e.preventDefault();
       const rawDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      const deltaProgress = rawDelta * 0.0000318;
+      const deltaProgress = applyMilestoneResistance(journeyStore.progress, rawDelta * 0.0000318);
       journeyStore.targetProgress = clampProgress(journeyStore.targetProgress + deltaProgress);
+      if (rawDelta !== 0) {
+        journeyStore.direction = rawDelta > 0 ? 1 : -1;
+      }
       if (journeyStore.targetProgress > 0.004) {
         markStarted();
       }
       if (journeyStore.targetProgress < 0.9) {
         journeyStore.endingDismissed = false;
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (journeyStore.isLocked) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepJourney(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepJourney(-1);
       }
     };
 
@@ -113,16 +163,38 @@ export function useJourneyScroll(
       );
       journeyStore.progress = next;
       journeyStore.velocity = velocity;
+      if (Math.abs(velocity) < 0.0005 && !journeyStore.isDragging) {
+        journeyStore.direction = 0;
+      }
 
-      const nextDoor = computeStage5DoorProgress(
-        journeyStore.doorOpenProgress,
+      // Update cached atmosphere palette once per frame for all 3D + audio consumers
+      journeyStore.refreshAtmosphere();
+
+      let shouldNotify = false;
+
+      // Advance independent Ending Timeline at Stage 5
+      const prevPhase = journeyStore.endingPhase;
+      const prevTriggered = journeyStore.endingTriggered;
+      const nextEnding = advanceEndingTimeline(
+        {
+          endingPhase: journeyStore.endingPhase,
+          endingElapsed: journeyStore.endingElapsed,
+          doorOpenProgress: journeyStore.doorOpenProgress,
+          endingTriggered: journeyStore.endingTriggered,
+          endingDismissed: journeyStore.endingDismissed,
+        },
         journeyStore.progress,
         journeyStore.velocity,
         dt
       );
-      journeyStore.doorOpenProgress = nextDoor;
-
-      let shouldNotify = false;
+      journeyStore.endingPhase = nextEnding.endingPhase;
+      journeyStore.endingElapsed = nextEnding.endingElapsed;
+      journeyStore.doorOpenProgress = nextEnding.doorOpenProgress;
+      journeyStore.endingTriggered = nextEnding.endingTriggered;
+      journeyStore.endingDismissed = nextEnding.endingDismissed;
+      if (nextEnding.endingPhase !== prevPhase || nextEnding.endingTriggered !== prevTriggered) {
+        shouldNotify = true;
+      }
 
       const stageId = getStageAtProgress(journeyStore.progress);
       if (stageId !== journeyStore.activeStageId) {
@@ -134,18 +206,6 @@ export function useJourneyScroll(
       const beatId = beat?.id ?? null;
       if (beatId !== journeyStore.activeDialogueId) {
         journeyStore.activeDialogueId = beatId;
-        shouldNotify = true;
-      }
-
-      if (
-        !journeyStore.endingTriggered &&
-        !journeyStore.endingDismissed &&
-        journeyStore.doorOpenProgress >= 0.72
-      ) {
-        journeyStore.endingTriggered = true;
-        shouldNotify = true;
-      } else if (journeyStore.endingTriggered && journeyStore.progress < 0.9) {
-        journeyStore.endingTriggered = false;
         shouldNotify = true;
       }
 
@@ -161,6 +221,7 @@ export function useJourneyScroll(
     el.addEventListener('pointerup', endDrag);
     el.addEventListener('pointercancel', endDrag);
     el.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
     rafId = requestAnimationFrame(tick);
 
     return () => {
@@ -169,9 +230,10 @@ export function useJourneyScroll(
       el.removeEventListener('pointerup', endDrag);
       el.removeEventListener('pointercancel', endDrag);
       el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
       cancelAnimationFrame(rafId);
     };
-  }, [targetRef]);
+  }, [targetRef, stepJourney]);
 
-  return { resetJourney };
+  return { resetJourney, stepJourney };
 }

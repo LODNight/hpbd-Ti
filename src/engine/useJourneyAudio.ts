@@ -31,6 +31,8 @@ export function useJourneyAudio(): {
   const isMutedRef = useRef(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
+  const musicBusRef = useRef<GainNode | null>(null);
+  const ambientBusRef = useRef<GainNode | null>(null);
   const musicGainRef = useRef<GainNode | null>(null);
   const filterRef = useRef<BiquadFilterNode | null>(null);
 
@@ -260,10 +262,20 @@ export function useJourneyAudio(): {
       master.connect(ctx.destination);
       masterGainRef.current = master;
 
+      const musicBus = ctx.createGain();
+      musicBus.gain.value = 1;
+      musicBus.connect(master);
+      musicBusRef.current = musicBus;
+
+      const ambientBus = ctx.createGain();
+      ambientBus.gain.value = 1;
+      ambientBus.connect(master);
+      ambientBusRef.current = ambientBus;
+
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = 14000;
-      filter.connect(master);
+      filter.connect(musicBus);
       filterRef.current = filter;
 
       const musicGain = ctx.createGain();
@@ -287,7 +299,7 @@ export function useJourneyAudio(): {
       rainGainRef.current = rainGain;
       rainSrc.connect(rainFilter);
       rainFilter.connect(rainGain);
-      rainGain.connect(master);
+      rainGain.connect(ambientBus);
       rainSrc.start();
 
       // === Layer: Wind (Meadow breeze / Canyon gust / Ocean gale) ===
@@ -304,7 +316,7 @@ export function useJourneyAudio(): {
       windGainRef.current = windGain;
       windSrc.connect(windFilter);
       windFilter.connect(windGain);
-      windGain.connect(master);
+      windGain.connect(ambientBus);
       windSrc.start();
 
       // === Layer: Ocean Swell Waves (Stage 3, modulated by slow LFO) ===
@@ -331,7 +343,7 @@ export function useJourneyAudio(): {
       oceanSrc.connect(oceanFilter);
       oceanFilter.connect(oceanModGain);
       oceanModGain.connect(oceanGain);
-      oceanGain.connect(master);
+      oceanGain.connect(ambientBus);
       oceanSrc.start();
 
       // === Layer: Tunnel Resonant Hum (Stage 4a) ===
@@ -347,7 +359,7 @@ export function useJourneyAudio(): {
       tunnelGainRef.current = tunnelGain;
       tunnelSrc.connect(tunnelFilter);
       tunnelFilter.connect(tunnelGain);
-      tunnelGain.connect(master);
+      tunnelGain.connect(ambientBus);
       tunnelSrc.start();
 
       // === Layer: Night Station Crickets (Stage 5) ===
@@ -368,7 +380,7 @@ export function useJourneyAudio(): {
       cricketGainRef.current = cricketGain;
       cricketOsc.connect(cricketAmp);
       cricketAmp.connect(cricketGain);
-      cricketGain.connect(master);
+      cricketGain.connect(ambientBus);
       cricketOsc.start();
       cricketPulse.start();
 
@@ -377,7 +389,7 @@ export function useJourneyAudio(): {
         if (unmountedRef.current || ctx.state !== 'running') return;
         const mix = computeAudioMix(journeyStore.progress);
         if (mix.birdGain > 0.08 && Math.random() < 0.65) {
-          playSoftBirdChirp(ctx, master, mix.birdGain);
+          playSoftBirdChirp(ctx, ambientBus, mix.birdGain);
         }
       }, 2800);
       timersRef.current.push(birdTimer);
@@ -386,7 +398,7 @@ export function useJourneyAudio(): {
         if (unmountedRef.current || ctx.state !== 'running') return;
         const mix = computeAudioMix(journeyStore.progress);
         if (mix.thunderEnabled && Math.random() < 0.55) {
-          playDistantThunder(ctx, master, brownBuf);
+          playDistantThunder(ctx, ambientBus, brownBuf);
         }
       }, 4600);
       timersRef.current.push(thunderTimer);
@@ -456,22 +468,34 @@ export function useJourneyAudio(): {
         tunnelGainRef.current?.gain.setTargetAtTime(mix.tunnelGain, now, 0.2);
         cricketGainRef.current?.gain.setTargetAtTime(mix.cricketGain * 0.028, now, 0.35);
 
-        // Velocity-driven gentle railway "chug-chug" rhythm
-        const chug = computeChugRhythm(journeyStore.velocity);
-        if (chug.beatsPerSecond > 0 && masterGainRef.current) {
+        // Velocity-driven gentle railway "chug-chug" rhythm (silenced once train settles at Stage 5)
+        const trainSettled =
+          journeyStore.endingPhase !== 'idle' && journeyStore.endingPhase !== 'decelerating';
+        const chug = trainSettled
+          ? { beatsPerSecond: 0, gain: 0 }
+          : computeChugRhythm(journeyStore.velocity);
+        if (chug.beatsPerSecond > 0 && ambientBusRef.current) {
           chugAccumulatorRef.current += dt * chug.beatsPerSecond;
           if (chugAccumulatorRef.current >= 1) {
             chugAccumulatorRef.current -= 1;
             chugBeatIdx = (chugBeatIdx + 1) % 4;
-            playChugTick(ctx, masterGainRef.current, chug.gain, chugBeatIdx === 0);
+            playChugTick(ctx, ambientBusRef.current, chug.gain, chugBeatIdx === 0);
           }
         }
 
+        // Soften ambient bus slightly during Ending Timeline so the wish moment feels calm
+        if (ambientBusRef.current) {
+          ambientBusRef.current.gain.setTargetAtTime(trainSettled ? 0.45 : 1, now, 0.35);
+        }
+
         // Play warm crystal chime once when the Stage 5 birthday card flies out
-        if (journeyStore.endingTriggered && !cardChimePlayedRef.current && masterGainRef.current) {
+        if (journeyStore.endingTriggered && !cardChimePlayedRef.current && musicBusRef.current) {
           cardChimePlayedRef.current = true;
-          playCardRevealChime(ctx, masterGainRef.current);
-        } else if (!journeyStore.endingTriggered && p < 0.85) {
+          playCardRevealChime(ctx, musicBusRef.current);
+        } else if (
+          (!journeyStore.endingTriggered && p < 0.85) ||
+          journeyStore.endingPhase === 'idle'
+        ) {
           cardChimePlayedRef.current = false;
         }
       }
@@ -479,9 +503,26 @@ export function useJourneyAudio(): {
       rafId = requestAnimationFrame(syncAudio);
     };
 
+    const handleVisibilityChange = () => {
+      const ctx = ctxRef.current;
+      if (document.hidden) {
+        journeyStore.isPaused = true;
+        if (ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+          void ctx.suspend().catch(() => {});
+        }
+      } else {
+        journeyStore.isPaused = journeyStore.isPhotoOpen || journeyStore.endingTriggered;
+        if (ctx && ctx.state === 'suspended' && !isMutedRef.current) {
+          void ctx.resume().catch(() => {});
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     rafId = requestAnimationFrame(syncAudio);
     return () => {
       unmountedRef.current = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       cancelAnimationFrame(rafId);
       for (const id of timersRef.current) {
         clearInterval(id);

@@ -56,6 +56,9 @@ describe('AudioToggle and Stage 5 EndingCard', () => {
     fireEvent.click(getByText(ENDING_WISH.replayLabel));
     expect(onReplay).toHaveBeenCalledTimes(1);
     expect(journeyStore.endingTriggered).toBe(false);
+    expect(journeyStore.endingPhase).toBe('idle');
     expect(journeyStore.doorOpenProgress).toBe(0);
+    expect(journeyStore.progress).toBe(0);
+    expect(journeyStore.isPaused).toBe(false);
   });
 });

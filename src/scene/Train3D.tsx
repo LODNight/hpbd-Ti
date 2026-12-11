@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
+import { journeyStore } from '../engine/journeyStore';
 
 export function computeWheelAngleDelta(velocity: number, dt: number): number {
   if (!Number.isFinite(velocity) || velocity === 0) return 0;
@@ -51,13 +51,13 @@ export function Train3D() {
   );
 
   useFrame((state, delta) => {
-    const dt = Math.min(delta, 0.05);
+    const dt = journeyStore.isPaused ? 0 : Math.min(delta, 0.05);
     const p = journeyStore.progress;
     const v = journeyStore.velocity;
-    const atmo = computeAtmospherePalette(p);
+    const atmo = journeyStore.atmosphere;
 
     // Gentle chugging bob synced with movement
-    if (trainGroupRef.current) {
+    if (trainGroupRef.current && !journeyStore.isPaused) {
       const speedMag = Math.min(Math.abs(v) * 40, 1);
       const bob = Math.sin(state.clock.elapsedTime * (4 + speedMag * 10)) * (0.008 + speedMag * 0.022);
       trainGroupRef.current.position.y = -1.06 + bob;

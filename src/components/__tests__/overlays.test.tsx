@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, fireEvent, act } from '@testing-library/react';
+import { render, fireEvent, act, waitFor } from '@testing-library/react';
 import { PortraitGuard } from '../PortraitGuard';
 import { OpeningHint } from '../OpeningHint';
 import { MemoryLightbox } from '../MemoryLightbox';
@@ -39,7 +39,7 @@ describe('overlay components', () => {
     expect(journeyStore.progress).toBeCloseTo(0.42, 5);
   });
 
-  it('OpeningHint renders drag text before start and hides once started', () => {
+  it('OpeningHint renders drag text before start and hides once started', async () => {
     const { getByText, queryByText } = render(<OpeningHint />);
     expect(getByText(/Kéo sang trái để bắt đầu/i)).toBeInTheDocument();
 
@@ -48,25 +48,50 @@ describe('overlay components', () => {
       journeyStore.notify();
     });
 
-    expect(queryByText(/Kéo sang trái để bắt đầu/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryByText(/Kéo sang trái để bắt đầu/i)).not.toBeInTheDocument();
+    });
   });
 
-  it('MemoryLightbox locks background drag while open and unlocks on close', () => {
+  it('MemoryLightbox locks background drag & pauses scene while open, supports prev/next nav, and falls back on image error (T03, T08)', () => {
     const onClose = vi.fn();
-    const photo = MEMORY_PHOTOS[0];
-    const { getByText, getByTestId, unmount } = render(
-      <MemoryLightbox photo={photo} onClose={onClose} />
+    const onNavigate = vi.fn();
+    journeyStore.progress = 0.25;
+    const brokenPhoto = { ...MEMORY_PHOTOS[1], src: '/memories/missing-file.jpg' };
+
+    const { getByText, getByTestId, getByAltText, getByLabelText, unmount } = render(
+      <MemoryLightbox
+        photo={brokenPhoto}
+        onClose={onClose}
+        onNavigate={onNavigate}
+        hasPrev
+        hasNext
+      />
     );
 
     expect(journeyStore.isLocked).toBe(true);
-    expect(getByText(photo.caption)).toBeInTheDocument();
-    expect(getByText(photo.date)).toBeInTheDocument();
+    expect(journeyStore.isPhotoOpen).toBe(true);
+    expect(journeyStore.isPaused).toBe(true);
+    expect(getByText(brokenPhoto.caption)).toBeInTheDocument();
+    expect(getByText(brokenPhoto.date)).toBeInTheDocument();
+
+    // Simulate broken image load -> swaps to SVG placeholder fallback
+    const img = getByAltText(brokenPhoto.title) as HTMLImageElement;
+    fireEvent.error(img);
+    expect(img.src.startsWith('data:image/svg+xml')).toBe(true);
+
+    // Next photo button
+    fireEvent.click(getByLabelText('Ảnh tiếp theo'));
+    expect(onNavigate).toHaveBeenCalledWith(1);
 
     fireEvent.click(getByTestId('lightbox-backdrop'));
     expect(onClose).toHaveBeenCalledTimes(1);
 
     unmount();
     expect(journeyStore.isLocked).toBe(false);
+    expect(journeyStore.isPhotoOpen).toBe(false);
+    expect(journeyStore.isPaused).toBe(false);
+    expect(journeyStore.progress).toBeCloseTo(0.25, 5);
   });
 
   it('DialogueBar is hidden at start and shows active Stage 1 text when progress advances', () => {

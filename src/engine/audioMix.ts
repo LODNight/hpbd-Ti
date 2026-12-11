@@ -49,26 +49,26 @@ export function computeAudioMix(progress: number): AudioMix {
 
   const night = atmo.nightFactor;
   const tunnel = atmo.tunnelDarkness;
-  const rain = atmo.rainFactor;
+  const weather = atmo.weatherIntensity;
   const dust = atmo.dustFactor;
   const petals = atmo.petalFactor;
 
-  const musicGain = Math.max(0.18, 0.56 - night * 0.3 - tunnel * 0.16 - rain * 0.12);
-  const lowPassHz = Math.max(1400, 14000 - night * 12400 - tunnel * 9000 - rain * 4500);
+  const musicGain = Math.max(0.18, 0.56 - night * 0.3 - tunnel * 0.16 - weather * 0.12);
+  const lowPassHz = Math.max(1400, 14000 - night * 12400 - tunnel * 9000 - weather * 4500);
 
   return {
     musicGain,
     lowPassHz,
-    rainGain: rain * 0.34,
-    windGain: meadow * 0.1 + dust * 0.4 + rain * 0.3 + petals * 0.07,
-    windToneHz: 320 + dust * 520 + rain * 280,
+    rainGain: weather * 0.34,
+    windGain: meadow * 0.1 + dust * 0.4 + weather * 0.3 + petals * 0.07,
+    windToneHz: 320 + dust * 520 + weather * 280,
     birdGain: (meadow * 0.55 + petals * 0.4) * (1 - night),
-    oceanGain: atmo.oceanFactor * (0.32 + rain * 0.38),
-    oceanSwellHz: 0.09 + rain * 0.22,
+    oceanGain: atmo.oceanFactor * (0.32 + weather * 0.38),
+    oceanSwellHz: 0.09 + weather * 0.22,
     tunnelGain: tunnel * 0.42,
     cricketGain: atmo.fireflyFactor * 0.26,
-    melodyDensity: clamp01(1 - tunnel * 0.75 - rain * 0.45 - night * 0.45),
-    thunderEnabled: rain > 0.45,
+    melodyDensity: clamp01(1 - tunnel * 0.75 - weather * 0.45 - night * 0.45),
+    thunderEnabled: weather > 0.45,
   };
 }
 

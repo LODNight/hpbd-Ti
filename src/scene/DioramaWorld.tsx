@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
+import { journeyStore } from '../engine/journeyStore';
 
 export const WORLD_SPAN = 220;
 
@@ -135,7 +135,7 @@ function SkyBackdrop() {
   );
 
   useFrame(() => {
-    const atmo = computeAtmospherePalette(journeyStore.progress);
+    const atmo = journeyStore.atmosphere;
     if (matRef.current) {
       topColor.set(atmo.skyTop);
       bottomColor.set(atmo.skyBottom);
@@ -257,7 +257,7 @@ function Cottage({
  * Cánh đồng cỏ lượn lờ trong gió: sóng gió lan truyền liên tục theo trục X.
  */
 function MeadowGrassPatch({ offsetX, spanX = 48 }: { offsetX: number; spanX?: number }) {
-  const tuftCount = 175;
+  const tuftCount = journeyStore.qualityTier === 'performance' ? 96 : 175;
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tufts = useMemo(() => {
@@ -292,7 +292,7 @@ function MeadowGrassPatch({ offsetX, spanX = 48 }: { offsetX: number; spanX?: nu
   }, [tufts]);
 
   useFrame((state) => {
-    if (!meshRef.current) return;
+    if (!meshRef.current || journeyStore.isPaused) return;
     const t = state.clock.elapsedTime;
     for (let i = 0; i < tuftCount; i++) {
       const g = tufts[i];
@@ -316,7 +316,7 @@ function MeadowGrassPatch({ offsetX, spanX = 48 }: { offsetX: number; spanX?: nu
 }
 
 function FlowerMeadowPatch({ offsetX, spanX = 52 }: { offsetX: number; spanX?: number }) {
-  const flowerCount = 170;
+  const flowerCount = journeyStore.qualityTier === 'performance' ? 92 : 170;
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const flowers = useMemo(() => {
@@ -343,7 +343,7 @@ function FlowerMeadowPatch({ offsetX, spanX = 52 }: { offsetX: number; spanX?: n
   }, [flowers]);
 
   useFrame((state) => {
-    if (!meshRef.current) return;
+    if (!meshRef.current || journeyStore.isPaused) return;
     const t = state.clock.elapsedTime;
     for (let i = 0; i < flowerCount; i++) {
       const f = flowers[i];
@@ -384,10 +384,12 @@ function OceanWaves() {
   useFrame((state) => {
     if (!matRef.current) return;
     const p = journeyStore.progress;
-    const atmo = computeAtmospherePalette(p);
-    matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    const atmo = journeyStore.atmosphere;
+    if (!journeyStore.isPaused) {
+      matRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
     matRef.current.uniforms.uOpacity.value = atmo.oceanFactor;
-    matRef.current.uniforms.uStorm.value = atmo.rainFactor;
+    matRef.current.uniforms.uStorm.value = atmo.weatherIntensity;
     matRef.current.uniforms.uScroll.value = p * 35.0;
     matRef.current.visible = atmo.oceanFactor > 0.01;
   });
@@ -592,7 +594,11 @@ function AtmosphericSunbeam() {
 
   useFrame(() => {
     if (!matRef.current) return;
-    const atmo = computeAtmospherePalette(journeyStore.progress);
+    if (journeyStore.qualityTier === 'performance') {
+      matRef.current.visible = false;
+      return;
+    }
+    const atmo = journeyStore.atmosphere;
     beamColorRef.current.set(atmo.sunbeamColor);
     matRef.current.uniforms.uColor.value.copy(beamColorRef.current);
     matRef.current.uniforms.uOpacity.value = atmo.sunbeamOpacity;
@@ -648,7 +654,11 @@ function TransitionMistVeil() {
 
   useFrame(() => {
     if (!matRef.current) return;
-    const atmo = computeAtmospherePalette(journeyStore.progress);
+    if (journeyStore.qualityTier === 'performance') {
+      matRef.current.visible = false;
+      return;
+    }
+    const atmo = journeyStore.atmosphere;
     veilColorRef.current.set(atmo.transitionVeilColor);
     matRef.current.color.copy(veilColorRef.current);
     matRef.current.opacity = atmo.transitionVeilOpacity;
@@ -802,7 +812,7 @@ export function DioramaWorld() {
 
   useFrame(() => {
     const p = journeyStore.progress;
-    const atmo = computeAtmospherePalette(p);
+    const atmo = journeyStore.atmosphere;
 
     if (farMountainsRef.current) {
       farMountainsRef.current.position.x = computeParallaxX(p, 0.32);

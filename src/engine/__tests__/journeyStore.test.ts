@@ -7,6 +7,10 @@ import {
   computeMemoryTransform,
   computeAtmospherePalette,
   computeStage5DoorProgress,
+  advanceEndingTimeline,
+  applyMilestoneResistance,
+  getAdjacentMilestoneProgress,
+  type EndingTimelineSnapshot,
 } from '../journeyStore';
 import { MEMORY_PHOTOS } from '../../data/journey';
 
@@ -119,5 +123,52 @@ describe('journeyStore pure math', () => {
 
     const closing = computeStage5DoorProgress(0.8, 0.85, -0.02, 0.05);
     expect(closing).toBeLessThan(0.8);
+  });
+
+  it('advances EndingTimeline cleanly: decelerating -> stopped pause -> door-opening -> card-flying', () => {
+    let snap: EndingTimelineSnapshot = {
+      endingPhase: 'idle',
+      endingElapsed: 0,
+      doorOpenProgress: 0,
+      endingTriggered: false,
+      endingDismissed: false,
+    };
+
+    // Moving near end enters decelerating
+    snap = advanceEndingTimeline(snap, 0.96, 0.01, 0.016);
+    expect(snap.endingPhase).toBe('decelerating');
+    expect(snap.endingTriggered).toBe(false);
+
+    // Once stopped, waits ~0.55s quiet pause before opening door
+    snap = advanceEndingTimeline(snap, 0.96, 0.0002, 0.02);
+    expect(snap.endingPhase).toBe('stopped');
+    expect(snap.doorOpenProgress).toBe(0);
+
+    for (let i = 0; i < 15; i++) {
+      snap = advanceEndingTimeline(snap, 0.96, 0, 0.05);
+    }
+    expect(snap.endingPhase).toBe('door-opening');
+
+    for (let i = 0; i < 30; i++) {
+      snap = advanceEndingTimeline(snap, 0.96, 0, 0.05);
+    }
+    expect(['card-flying', 'reading']).toContain(snap.endingPhase);
+    expect(snap.endingTriggered).toBe(true);
+    expect(snap.doorOpenProgress).toBeGreaterThanOrEqual(0.85);
+
+    // Dragging back unwinds timeline cleanly
+    snap = advanceEndingTimeline(snap, 0.85, -0.02, 0.05);
+    expect(snap.endingPhase).toBe('idle');
+    expect(snap.endingTriggered).toBe(false);
+  });
+
+  it('applies soft resistance near memory peaks and steps cleanly to adjacent milestones', () => {
+    const firstPeak = MEMORY_PHOTOS[0].appearAt;
+    expect(applyMilestoneResistance(firstPeak, 0.01)).toBeCloseTo(0.0075, 5);
+    expect(applyMilestoneResistance(0.01, 0.01)).toBeCloseTo(0.01, 5);
+
+    const nextStop = getAdjacentMilestoneProgress(0, 1);
+    expect(nextStop).toBeCloseTo(firstPeak, 4);
+    expect(getAdjacentMilestoneProgress(nextStop, -1)).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
+import { useEffect, useRef, useState } from 'react';
+import { JOURNEY_STAGES, MEMORY_PHOTOS, type MemoryPhoto } from '../data/journey';
+import { createMemoryPlaceholderSvg } from '../data/placeholderArt';
 import { computeMemoryTransform, journeyStore } from '../engine/journeyStore';
 
 const CARD_SIZES: Record<MemoryPhoto['aspect'], string> = {
@@ -14,20 +15,32 @@ const IMG_ASPECT: Record<MemoryPhoto['aspect'], string> = {
   square: 'aspect-square',
 };
 
+function getAccentForStage(stageId: MemoryPhoto['stageId']): string {
+  return JOURNEY_STAGES.find((s) => s.id === stageId)?.accentHex ?? '#73956f';
+}
+
 export function FloatingMemories({
   onSelectPhoto,
 }: {
   onSelectPhoto: (photo: MemoryPhoto) => void;
 }) {
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const downPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let rafId = 0;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const updateCards = () => {
+    const updateCards = (nowMs: number) => {
       const p = journeyStore.progress;
       const vw = window.innerWidth || 844;
       const vh = window.innerHeight || 390;
+      const idleSec = journeyStore.isPaused || reduceMotion ? 0 : nowMs * 0.001;
 
       for (let i = 0; i < MEMORY_PHOTOS.length; i++) {
         const el = cardRefs.current[i];
@@ -39,10 +52,13 @@ export function FloatingMemories({
           el.style.pointerEvents = 'none';
           el.style.visibility = 'hidden';
         } else {
+          // Idle gentle vertical float + slight tilt breathing
+          const idleBob = idleSec === 0 ? 0 : Math.sin(idleSec * 1.35 + i * 0.9) * 3.2;
+          const idleTilt = idleSec === 0 ? 0 : Math.cos(idleSec * 0.9 + i * 1.1) * 0.8;
           el.style.visibility = 'visible';
           el.style.opacity = t.opacity.toFixed(3);
           el.style.pointerEvents = t.opacity > 0.25 ? 'auto' : 'none';
-          el.style.transform = `translate3d(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px, 0) translate(-50%, 0) rotate(${t.rotateDeg.toFixed(2)}deg) scale(${t.scale.toFixed(3)})`;
+          el.style.transform = `translate3d(${t.x.toFixed(1)}px, ${(t.y + idleBob).toFixed(1)}px, 0) translate(-50%, 0) rotate(${(t.rotateDeg + idleTilt).toFixed(2)}deg) scale(${t.scale.toFixed(3)})`;
         }
       }
 
@@ -58,34 +74,79 @@ export function FloatingMemories({
       aria-label="Kí ức dọc chuyến tàu"
       className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[74%] overflow-visible"
     >
-      {MEMORY_PHOTOS.map((photo, index) => (
-        <button
-          key={photo.id}
-          ref={(el) => {
-            cardRefs.current[index] = el;
-          }}
-          type="button"
-          data-no-drag="true"
-          onClick={() => onSelectPhoto(photo)}
-          style={{ opacity: 0, visibility: 'hidden', willChange: 'transform, opacity' }}
-          className={`paper-card absolute left-0 top-0 ${CARD_SIZES[photo.aspect]} rounded-sm border border-[#d9cfbe] p-1.5 pb-2.5 text-left transition-shadow hover:shadow-xl active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#557566]`}
-        >
-          <div className="mb-1 flex items-center justify-between border-b border-[#e2d9c9] pb-0.5 text-[9px] uppercase tracking-[0.12em] text-[#6d746d]">
-            <span className="truncate">{photo.date}</span>
-          </div>
-          <div className={`w-full overflow-hidden rounded-[2px] bg-[#ebe4d6] ${IMG_ASPECT[photo.aspect]}`}>
-            <img
-              src={photo.src}
-              alt={photo.title}
-              draggable={false}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <p className="font-serif-story mt-1.5 truncate text-[11px] font-medium text-[#2c332e] md:text-xs">
-            {photo.title}
-          </p>
-        </button>
-      ))}
+      {MEMORY_PHOTOS.map((photo, index) => {
+        const isFocused = focusedId === photo.id;
+        const fallbackSrc = createMemoryPlaceholderSvg(
+          index + 1,
+          photo.title,
+          getAccentForStage(photo.stageId)
+        );
+        const resolvedSrc = failedIds[photo.id] ? fallbackSrc : photo.src;
+
+        return (
+          <button
+            key={photo.id}
+            ref={(el) => {
+              cardRefs.current[index] = el;
+            }}
+            type="button"
+            data-no-drag="true"
+            onPointerDown={(e) => {
+              downPosRef.current = { id: photo.id, x: e.clientX, y: e.clientY };
+              setFocusedId(photo.id);
+            }}
+            onPointerEnter={() => setFocusedId(photo.id)}
+            onPointerLeave={() =>
+              setFocusedId((prev) => (prev === photo.id ? null : prev))
+            }
+            onPointerCancel={() =>
+              setFocusedId((prev) => (prev === photo.id ? null : prev))
+            }
+            onFocus={() => setFocusedId(photo.id)}
+            onBlur={() => setFocusedId((prev) => (prev === photo.id ? null : prev))}
+            onClick={(e) => {
+              // Guard against accidental open during horizontal drag across the card (T04)
+              if (e.detail !== 0 && downPosRef.current?.id === photo.id) {
+                const dist = Math.hypot(
+                  e.clientX - downPosRef.current.x,
+                  e.clientY - downPosRef.current.y
+                );
+                if (dist > 8) return;
+              }
+              setFocusedId(null);
+              onSelectPhoto(photo);
+            }}
+            style={{ opacity: 0, visibility: 'hidden', willChange: 'transform, opacity' }}
+            className={`paper-card absolute left-0 top-0 ${CARD_SIZES[photo.aspect]} rounded-sm border p-1.5 pb-2.5 text-left transition-[box-shadow,border-color] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#557566] ${
+              isFocused
+                ? 'z-20 border-[#5b7f67] shadow-2xl ring-2 ring-[#5b7f67]/30'
+                : 'border-[#d9cfbe] hover:z-20 hover:border-[#5b7f67] hover:shadow-xl'
+            }`}
+          >
+            <div className="mb-1 flex items-center justify-between border-b border-[#e2d9c9] pb-0.5 text-[9px] uppercase tracking-[0.12em] text-[#6d746d]">
+              <span className="truncate">{photo.date}</span>
+            </div>
+            <div
+              className={`w-full overflow-hidden rounded-[2px] bg-[#ebe4d6] ${IMG_ASPECT[photo.aspect]}`}
+            >
+              <img
+                src={resolvedSrc}
+                alt={photo.title}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                onError={() => {
+                  setFailedIds((prev) => (prev[photo.id] ? prev : { ...prev, [photo.id]: true }));
+                }}
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <p className="font-serif-story mt-1.5 truncate text-[11px] font-medium text-[#2c332e] md:text-xs">
+              {photo.title}
+            </p>
+          </button>
+        );
+      })}
     </div>
   );
 }

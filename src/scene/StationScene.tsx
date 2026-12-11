@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { computeAtmospherePalette, journeyStore } from '../engine/journeyStore';
+import { journeyStore } from '../engine/journeyStore';
 
 const STATION_WORLD_SPAN = 220;
 
@@ -71,7 +71,7 @@ function StationBuilding({
       groupRef.current.visible = Math.abs(offsetX) < 22;
     }
     if (lampLightRef.current) {
-      const atmo = computeAtmospherePalette(p);
+      const atmo = journeyStore.atmosphere;
       lampLightRef.current.intensity = isArrival ? 0.8 + atmo.nightFactor * 3.8 : 0.9;
     }
   });

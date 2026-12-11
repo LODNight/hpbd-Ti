@@ -19,9 +19,11 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
   useEffect(() => {
     if (!isOpen) return;
     journeyStore.isLocked = true;
+    journeyStore.isPaused = true;
     journeyStore.notify();
     return () => {
       journeyStore.isLocked = false;
+      journeyStore.isPaused = false;
       journeyStore.notify();
     };
   }, [isOpen]);
@@ -64,7 +66,7 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.45 }}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#121826]/48 p-4 backdrop-blur-[3px] md:p-8"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#121826]/48 p-3 backdrop-blur-[3px] [@media(min-height:540px)]:p-8"
         >
           <motion.article
             data-testid="ending-card"
@@ -84,10 +86,10 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
               damping: 16,
               mass: 0.9,
             }}
-            className="handwritten-letter relative max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-md border border-[#d6c6ac] px-5 py-2.5 text-center text-[#382f28] md:max-w-lg md:px-10 md:py-7"
+            className="handwritten-letter relative max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-md border border-[#d6c6ac] px-6 py-2.5 text-center text-[#382f28] [@media(min-height:540px)]:max-w-lg [@media(min-height:540px)]:px-10 [@media(min-height:540px)]:py-7"
           >
             {/* Subtle warm red-ochre wax seal accent */}
-            <div className="pointer-events-none absolute left-3.5 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#b96b59]/18 text-[#a45746] md:left-4 md:top-3.5 md:h-7 md:w-7">
+            <div className="pointer-events-none absolute left-3.5 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#b96b59]/18 text-[#a45746] [@media(min-height:540px)]:left-4 [@media(min-height:540px)]:top-3.5 [@media(min-height:540px)]:h-7 [@media(min-height:540px)]:w-7">
               <SealCheckIcon size={15} weight="fill" />
             </div>
 
@@ -95,22 +97,22 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
               type="button"
               aria-label="Đóng thiệp"
               onClick={handleClose}
-              className="absolute right-2.5 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#efe5d4] text-[#594b3e] transition hover:bg-[#e5d8c2] active:scale-95 md:right-3 md:top-3 md:h-8 md:w-8"
+              className="absolute right-2.5 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#efe5d4] text-[#594b3e] transition hover:bg-[#e5d8c2] active:scale-95 [@media(min-height:540px)]:right-3 [@media(min-height:540px)]:top-3 [@media(min-height:540px)]:h-8 [@media(min-height:540px)]:w-8"
             >
               <XIcon size={15} weight="regular" />
             </button>
 
-            <p className="font-handwriting-body text-[10px] tracking-[0.08em] text-[#8a755e] md:text-[11px]">
+            <p className="font-handwriting-body text-[10px] tracking-[0.08em] text-[#8a755e] [@media(min-height:540px)]:text-[11px]">
               {ENDING_WISH.eyebrow}
             </p>
-            <h2 className="font-handwriting-title mt-0.5 text-2xl font-semibold leading-tight text-[#332922] md:mt-1 md:text-4xl">
+            <h2 className="font-handwriting-title mt-0.5 text-2xl font-semibold leading-tight text-[#332922] [@media(min-height:540px)]:mt-1 [@media(min-height:540px)]:text-4xl">
               {ENDING_WISH.title}
             </h2>
-            <div className="mx-auto my-1 h-px w-14 bg-[#cbb89b] md:my-2 md:w-16" />
+            <div className="mx-auto my-1 h-px w-14 bg-[#cbb89b] [@media(min-height:540px)]:my-2 [@media(min-height:540px)]:w-16" />
 
-            <div className="font-handwriting-body space-y-1 text-left text-[11.5px] leading-[1.45] text-[#3e342c] sm:text-[12.5px] md:space-y-3 md:text-[16px] md:leading-[1.85]">
+            <div className="font-handwriting-body space-y-1 text-left text-[12px] leading-[1.45] text-[#3e342c] [@media(min-height:540px)]:space-y-3 [@media(min-height:540px)]:text-[16px] [@media(min-height:540px)]:leading-[1.85]">
               {indexedLines.map((words, lineIdx) => (
-                <p key={lineIdx} className="leading-[1.45] md:leading-[1.85]">
+                <p key={lineIdx} className="leading-[1.45] [@media(min-height:540px)]:leading-[1.85]">
                   {words.map(({ word, idx }) => (
                     <motion.span
                       key={idx}
@@ -142,15 +144,15 @@ export function EndingCard({ onReplay }: { onReplay: () => void }) {
                 delay: reduceMotion ? 0 : 0.8 + totalWords * 0.068,
                 duration: 0.6,
               }}
-              className="mt-2.5 flex flex-row items-center justify-between gap-2 border-t border-[#e2d5bf] pt-2 md:mt-4 md:gap-3 md:pt-3"
+              className="mt-2 flex flex-row items-center justify-between gap-2 border-t border-[#e2d5bf] pt-1.5 [@media(min-height:540px)]:mt-4 [@media(min-height:540px)]:gap-3 [@media(min-height:540px)]:pt-3"
             >
-              <span className="font-handwriting-title text-lg text-[#6e5a49] md:text-2xl">
+              <span className="font-handwriting-title text-lg text-[#6e5a49] [@media(min-height:540px)]:text-2xl">
                 {ENDING_WISH.signature}
               </span>
               <button
                 type="button"
                 onClick={onReplay}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#4e6b5b] px-3.5 py-1.5 text-xs font-medium text-[#faf6ef] transition hover:bg-[#3f594b] active:scale-95 md:px-4"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#4e6b5b] px-3.5 py-1 text-[11.5px] font-medium text-[#faf6ef] transition hover:bg-[#3f594b] active:scale-95 [@media(min-height:540px)]:px-4 [@media(min-height:540px)]:py-1.5 [@media(min-height:540px)]:text-xs"
               >
                 <ArrowCounterClockwiseIcon size={14} weight="regular" />
                 <span>{ENDING_WISH.replayLabel}</span>

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { computeAudioMix, computeChugRhythm, useJourneyAudio } from '../useJourneyAudio';
 
@@ -56,5 +56,64 @@ describe('useJourneyAudio and multi-layer adaptive mix', () => {
       });
     }).not.toThrow();
     expect(result.current.isMuted).toBe(true);
+  });
+
+  it('suspends AudioContext on document visibility hidden and resumes on return (T12)', () => {
+    const suspendSpy = vi.fn().mockResolvedValue(undefined);
+    const resumeSpy = vi.fn().mockResolvedValue(undefined);
+    let mockState: AudioContextState = 'running';
+    const noopNode = () => ({
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      gain: { value: 1, setValueAtTime: vi.fn(), setTargetAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      frequency: { value: 440, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      Q: { value: 1 },
+      type: 'lowpass',
+      start: vi.fn(),
+      stop: vi.fn(),
+    });
+    class MockAudioContext {
+      sampleRate = 44100;
+      currentTime = 0;
+      destination = {};
+      get state() { return mockState; }
+      createGain = noopNode;
+      createBiquadFilter = noopNode;
+      createOscillator = noopNode;
+      createBuffer = () => ({ getChannelData: () => new Float32Array(1000) });
+      createBufferSource = () => ({ ...noopNode(), buffer: null, loop: false });
+      decodeAudioData = vi.fn().mockRejectedValue(new Error('skip'));
+      suspend = () => { mockState = 'suspended'; return suspendSpy(); };
+      resume = () => { mockState = 'running'; return resumeSpy(); };
+      close = vi.fn().mockResolvedValue(undefined);
+    }
+
+    const orig = window.AudioContext;
+    window.AudioContext = MockAudioContext as unknown as typeof AudioContext;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline'));
+
+    try {
+      const { result } = renderHook(() => useJourneyAudio());
+      act(() => {
+        result.current.unlockAudio();
+      });
+
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(suspendSpy).toHaveBeenCalledTimes(1);
+
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(resumeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.AudioContext = orig;
+      globalThis.fetch = origFetch;
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    }
   });
 });
