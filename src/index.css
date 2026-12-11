@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Lora', Georgia, serif;
+    --paper-bg: #faf6ef;
+    --paper-ink: #2c332e;
+    --paper-muted: #5a635c;
+    --accent-sage: #5b7f67;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+.font-serif-story {
+  font-family: var(--font-serif);
+}
+
+.paper-card {
+  background: linear-gradient(180deg, #fcfaf5 0%, #f5efe4 100%);
+  box-shadow:
+    0 12px 28px -10px rgba(34, 44, 38, 0.24),
+    0 2px 6px rgba(34, 44, 38, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dialogue-glass {
+  background: rgba(250, 246, 239, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(44, 51, 46, 0.12);
+  box-shadow:
+    0 10px 30px -12px rgba(24, 32, 28, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialogue-glass {
+    background: #faf6ef;
+    backdrop-filter: none;
+  }
+}
